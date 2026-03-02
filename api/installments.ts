@@ -8,7 +8,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (method === 'GET') {
-      const result = await db.query('SELECT * FROM installment_plans ORDER BY start_date DESC');
+      const result = await db.query("SELECT * FROM installment_plans ORDER BY start_date DESC");
       return res.status(200).json(result.rows);
     }
 
@@ -16,12 +16,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const { title, total_amount, installment_count, start_date, category_id, payment_method, type } = req.body;
       const planId = uuidv4();
 
-      // Start transaction
-      await db.query('BEGIN');
+      await db.query("BEGIN");
 
       try {
         await db.query(
-          'INSERT INTO installment_plans (id, title, total_amount, installment_count, start_date, category_id, payment_method) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          "INSERT INTO installment_plans (id, title, total_amount, installment_count, start_date, category_id, payment_method) VALUES ($1, $2, $3, $4, $5, $6, $7)",
           [planId, title, total_amount, installment_count, start_date, category_id, payment_method]
         );
 
@@ -30,22 +29,25 @@ async function handler(req: VercelRequest, res: VercelResponse) {
           const dueDate = new Date(start_date);
           dueDate.setMonth(dueDate.getMonth() + i);
 
+          const installmentTitle = title + " (" + (i + 1) + "/" + installment_count + ")";
+
           await db.query(
-            'INSERT INTO transactions (id, title, amount, type, date, category_id, payment_method, status, installment_plan_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-            [uuidv4(), \`\${title} (\${i + 1}/\${installment_count})\`, amountPerInstallment, type, dueDate, category_id, payment_method, 'pending', planId]
+            "INSERT INTO transactions (id, title, amount, type, date, category_id, payment_method, status, installment_plan_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            [uuidv4(), installmentTitle, amountPerInstallment, type, dueDate, category_id, payment_method, "pending", planId]
           );
         }
 
-        await db.query('COMMIT');
+        await db.query("COMMIT");
         return res.status(201).json({ id: planId });
       } catch (e) {
-        await db.query('ROLLBACK');
+        await db.query("ROLLBACK");
         throw e;
       }
     }
 
     return res.status(405).end();
   } catch (error: any) {
+    console.error("Installments API Error:", error);
     return res.status(500).json({ error: error.message });
   }
 }
