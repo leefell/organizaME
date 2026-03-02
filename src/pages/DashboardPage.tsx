@@ -1,23 +1,31 @@
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
 import { PieChart, ArrowUpRight, ArrowDownRight, TrendingUp, DollarSign } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { 
-  BarChart, Bar, XAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart as RePieChart, Pie, Cell, Legend 
 } from 'recharts';
+import { format, subDays, eachDayOfInterval, isSameDay } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export const DashboardPage = () => {
   const { transactions, categories, theme, isLoading } = useStore();
   const navigate = useNavigate();
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64 text-muted-foreground">Carregando...</div>;
+    return (
+      <div className="flex items-center justify-center h-64 text-muted-foreground animate-pulse font-medium">
+        Carregando dados...
+      </div>
+    );
   }
 
   const totalBalance = transactions.reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
   const monthIncome = transactions.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount), 0);
   const monthExpense = transactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount), 0);
 
+  // Maiores Gastos por Categoria
   const categoryData = transactions
     .filter(t => t.type === 'expense')
     .reduce((acc: any[], t) => {
@@ -32,134 +40,172 @@ export const DashboardPage = () => {
     }, [])
     .sort((a, b) => b.value - a.value);
 
-  const dailyData = transactions
-    .reduce((acc: any[], t) => {
-      const date = new Date(t.date);
-      const dateStr = date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-      const existing = acc.find(item => item.date === dateStr);
-      if (existing) {
-        if (t.type === 'income') existing.income += Number(t.amount);
-        else existing.expense += Number(t.amount);
-      } else {
-        acc.push({ 
-          date: dateStr, 
-          income: t.type === 'income' ? Number(t.amount) : 0, 
-          expense: t.type === 'expense' ? Number(t.amount) : 0 
-        });
-      }
-      return acc;
-    }, [])
-    .sort((a, b) => {
-      const [d1, m1] = a.date.split('/').map(Number);
-      const [d2, m2] = b.date.split('/').map(Number);
-      return m1 - m2 || d1 - d2;
-    })
-    .slice(-7);
+  // Fluxo de Caixa: Últimos 7 dias reais (com ou sem transações)
+  const last7Days = eachDayOfInterval({
+    start: subDays(new Date(), 6),
+    end: new Date(),
+  });
+
+  const dailyData = last7Days.map(day => {
+    const dayTransactions = transactions.filter(t => isSameDay(new Date(t.date), day));
+    return {
+      date: format(day, 'dd/MM', { locale: ptBR }),
+      income: dayTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
+      expense: dayTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
+    };
+  });
+
+  const containerVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { 
+      opacity: 1, 
+      y: 0,
+      transition: { duration: 0.4, staggerChildren: 0.1 }
+    }
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, scale: 0.95 },
+    visible: { opacity: 1, scale: 1 }
+  };
 
   return (
-    <div className="space-y-6 lg:space-y-10">
+    <motion.div 
+      initial="hidden"
+      animate="visible"
+      variants={containerVariants}
+      className="space-y-6 lg:space-y-10 pb-10"
+    >
       <header>
-        <h2 className="text-2xl lg:text-3xl font-bold tracking-tight text-foreground">Visão Geral</h2>
-        <p className="text-sm text-muted-foreground mt-1">Acompanhe suas finanças este mês.</p>
+        <h2 className="text-3xl lg:text-4xl font-black tracking-tight text-foreground">Resumo</h2>
+        <p className="text-sm text-muted-foreground mt-1 font-medium">Controle financeiro inteligente e rápido.</p>
       </header>
       
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm">
-          <div className="flex justify-between items-center mb-1 text-muted-foreground">
-            <span className="text-xs font-medium uppercase tracking-wider">Saldo Total</span>
-            <DollarSign size={16} />
-          </div>
-          <p className={`text-2xl font-bold ${totalBalance >= 0 ? 'text-primary' : 'text-red-600'}`}>
-            R$ {totalBalance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </p>
-        </div>
-        <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm">
-          <div className="flex justify-between items-center mb-1 text-green-600">
-            <span className="text-xs font-medium uppercase tracking-wider">Receitas</span>
-            <ArrowUpRight size={16} />
-          </div>
-          <p className="text-2xl font-bold text-green-600">
-            +R$ {monthIncome.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </p>
-        </div>
-        <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm">
-          <div className="flex justify-between items-center mb-1 text-red-600">
-            <span className="text-xs font-medium uppercase tracking-wider">Despesas</span>
-            <ArrowDownRight size={16} />
-          </div>
-          <p className="text-2xl font-bold text-red-600">
-            -R$ {monthExpense.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-          </p>
-        </div>
+        {[
+          { label: 'Saldo Total', value: totalBalance, icon: DollarSign, color: totalBalance >= 0 ? 'text-primary' : 'text-red-600', prefix: 'R$' },
+          { label: 'Receitas', value: monthIncome, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
+          { label: 'Despesas', value: monthExpense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' }
+        ].map((stat, i) => (
+          <motion.div 
+            key={i}
+            variants={cardVariants}
+            className="p-6 rounded-[2rem] border border-secondary bg-background shadow-sm hover:shadow-xl hover:border-primary/20 transition-all duration-300 group"
+          >
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors">{stat.label}</span>
+              <stat.icon size={18} className={stat.color} />
+            </div>
+            <p className={`text-3xl font-black ${stat.color}`}>
+              {stat.prefix} {stat.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+            </p>
+          </motion.div>
+        ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm h-[350px]">
-          <h3 className="font-semibold mb-6 text-foreground flex items-center gap-2">
-            <PieChart size={18} /> Maiores Gastos
+      <div className="grid gap-6 lg:grid-cols-5">
+        <motion.div 
+          variants={cardVariants}
+          className="lg:col-span-2 p-6 rounded-[2.5rem] border border-secondary bg-background shadow-sm h-[400px] flex flex-col"
+        >
+          <h3 className="font-bold mb-6 text-foreground flex items-center gap-2 px-2">
+            <PieChart size={20} className="text-primary" /> Maiores Gastos
           </h3>
-          <div className="h-[250px]">
+          <div className="flex-1">
             {categoryData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <RePieChart>
-                  <Pie data={categoryData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                  <Pie 
+                    data={categoryData} 
+                    cx="50%" 
+                    cy="50%" 
+                    innerRadius={70} 
+                    outerRadius={95} 
+                    paddingAngle={8} 
+                    dataKey="value"
+                    stroke="none"
+                  >
                     {categoryData.map((entry) => <Cell key={`cell-${entry.name}`} fill={entry.color} />)}
                   </Pie>
                   <Tooltip 
                     formatter={(value: any) => `R$ ${Number(value).toLocaleString('pt-BR')}`}
-                    contentStyle={{ backgroundColor: theme === 'dark' ? '#1e293b' : '#fff', border: 'none', borderRadius: '12px' }}
+                    contentStyle={{ backgroundColor: theme === 'dark' ? '#0f172a' : '#fff', border: 'none', borderRadius: '16px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
                   />
-                  <Legend />
+                  <Legend iconType="circle" />
                 </RePieChart>
               </ResponsiveContainer>
-            ) : <p className="text-center py-20 text-muted-foreground italic">Sem dados</p>}
+            ) : <div className="h-full flex items-center justify-center text-muted-foreground italic text-sm">Sem gastos registrados</div>}
           </div>
-        </div>
+        </motion.div>
 
-        <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm h-[350px]">
-          <h3 className="font-semibold mb-6 text-foreground flex items-center gap-2">
-            <TrendingUp size={18} /> Fluxo de Caixa
+        <motion.div 
+          variants={cardVariants}
+          className="lg:col-span-3 p-6 rounded-[2.5rem] border border-secondary bg-background shadow-sm h-[400px] flex flex-col"
+        >
+          <h3 className="font-bold mb-6 text-foreground flex items-center gap-2 px-2">
+            <TrendingUp size={20} className="text-primary" /> Fluxo de Caixa (7 dias)
           </h3>
-          <div className="h-[250px]">
-            {dailyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailyData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'dark' ? '#334155' : '#e2e8f0'} />
-                  <XAxis dataKey="date" fontSize={10} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ backgroundColor: theme === 'dark' ? '#1e293b' : '#fff', border: 'none', borderRadius: '12px' }} />
-                  <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} name="Receita" />
-                  <Bar dataKey="expense" fill="#ef4444" radius={[4, 4, 0, 0]} name="Despesa" />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : <p className="text-center py-20 text-muted-foreground italic">Sem dados</p>}
+          <div className="flex-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dailyData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={theme === 'dark' ? '#1e293b' : '#f1f5f9'} />
+                <XAxis dataKey="date" fontSize={10} tickLine={false} axisLine={false} fontWeight="700" dy={10} />
+                <YAxis fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${v}`} />
+                <Tooltip 
+                  cursor={{ fill: theme === 'dark' ? '#1e293b' : '#f8fafc' }}
+                  contentStyle={{ backgroundColor: theme === 'dark' ? '#0f172a' : '#fff', border: 'none', borderRadius: '16px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }} 
+                />
+                <Bar dataKey="income" fill="#10b981" radius={[6, 6, 0, 0]} name="Receita" barSize={12} />
+                <Bar dataKey="expense" fill="#ef4444" radius={[6, 6, 0, 0]} name="Despesa" barSize={12} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      <div className="p-6 rounded-2xl border border-secondary bg-background shadow-sm overflow-hidden">
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="font-semibold text-foreground">Transações Recentes</h3>
-          <button onClick={() => navigate('/transactions')} className="text-xs font-bold text-primary uppercase tracking-widest hover:underline">Ver tudo</button>
+      <motion.div 
+        variants={cardVariants}
+        className="p-8 rounded-[2.5rem] border border-secondary bg-background shadow-sm overflow-hidden"
+      >
+        <div className="flex justify-between items-center mb-8">
+          <h3 className="font-bold text-xl text-foreground">Últimas Atividades</h3>
+          <button 
+            onClick={() => navigate('/transactions')} 
+            className="px-4 py-2 rounded-xl bg-secondary text-primary text-xs font-black uppercase tracking-widest hover:bg-primary hover:text-secondary transition-all"
+          >
+            Ver Histórico
+          </button>
         </div>
-        <div className="space-y-4">
-          {transactions.slice(0, 5).map((t) => (
-            <div key={t.id} className="flex items-center justify-between py-3 border-b border-secondary/50 last:border-0">
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold ${t.type === 'income' ? 'bg-green-500/10 text-green-600' : 'bg-red-500/10 text-red-600'}`}>
+        <div className="space-y-2">
+          {transactions.slice(0, 5).map((t, idx) => (
+            <motion.div 
+              key={t.id} 
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: idx * 0.05 }}
+              className="flex items-center justify-between py-4 px-4 rounded-2xl hover:bg-secondary/30 transition-colors group cursor-default"
+            >
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shadow-inner ${t.type === 'income' ? 'bg-green-500/10 text-green-600' : 'bg-red-500/10 text-red-600'}`}>
                   {t.title[0].toUpperCase()}
                 </div>
                 <div>
-                  <p className="font-medium text-sm text-foreground">{t.title}</p>
-                  <p className="text-[10px] text-muted-foreground uppercase">{t.payment_method} • {new Date(t.date).toLocaleDateString('pt-BR')}</p>
+                  <p className="font-bold text-foreground group-hover:text-primary transition-colors">{t.title}</p>
+                  <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter opacity-70">
+                    {t.payment_method} • {format(new Date(t.date), 'dd MMM yyyy', { locale: ptBR })}
+                  </p>
                 </div>
               </div>
-              <p className={`font-bold text-sm ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
+              <p className={`font-black text-lg ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                 {t.type === 'income' ? '+' : '-'} R$ {Number(t.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </p>
-            </div>
+            </motion.div>
           ))}
+          {transactions.length === 0 && (
+            <div className="text-center py-10 text-muted-foreground italic font-medium">Nenhuma transação este mês.</div>
+          )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
