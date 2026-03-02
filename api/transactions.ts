@@ -1,6 +1,6 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
-import { db } from './_lib/db';
-import { authMiddleware } from './_lib/auth';
+import { db } from './_lib/db.js';
+import { authMiddleware } from './_lib/auth.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
@@ -25,11 +25,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (method === 'POST') {
       const { id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id } = req.body;
-      const query = `
+      const query = \`
         INSERT INTO transactions (id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *
-      `;
+      \`;
       const result = await db.query(query, [id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id]);
       return res.status(201).json(result.rows[0]);
     }

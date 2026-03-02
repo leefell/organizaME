@@ -1,7 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { v4 as uuidv4 } from 'uuid';
-import { db } from './_lib/db';
-import { authMiddleware } from './_lib/auth';
+import { db } from './_lib/db.js';
+import { authMiddleware } from './_lib/auth.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
@@ -32,7 +32,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
           await db.query(
             'INSERT INTO transactions (id, title, amount, type, date, category_id, payment_method, status, installment_plan_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-            [uuidv4(), `\${title} (\${i + 1}/\${installment_count})`, amountPerInstallment, type, dueDate, category_id, payment_method, 'pending', planId]
+            [uuidv4(), \`\${title} (\${i + 1}/\${installment_count})\`, amountPerInstallment, type, dueDate, category_id, payment_method, 'pending', planId]
           );
         }
 

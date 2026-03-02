@@ -1,6 +1,6 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
-import { db } from './_lib/db';
-import { authMiddleware } from './_lib/auth';
+import { db } from './_lib/db.js';
+import { authMiddleware } from './_lib/auth.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
