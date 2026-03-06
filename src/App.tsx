@@ -20,7 +20,7 @@ import { LoginPage } from './pages/LoginPage';
 function App() {
   const [showForm, setShowForm] = useState(false);
   const { theme, isAuthenticated, refreshTrigger } = useStore();
-  const { loadTransactions } = useTransactions();
+  const { loadTransactions, loadNextMonthTotal } = useTransactions();
   const { loadCategories } = useCategories();
   const location = useLocation();
 
@@ -42,8 +42,9 @@ function App() {
       const now = new Date();
       loadCategories();
       loadTransactions(now.getFullYear(), now.getMonth());
+      loadNextMonthTotal();
     }
-  }, [isAuthenticated, loadCategories, loadTransactions, refreshTrigger]);
+  }, [isAuthenticated, loadCategories, loadTransactions, loadNextMonthTotal, refreshTrigger]);
 
   const isShowFormAllowed = location.pathname === '/' || location.pathname === '/transactions';
 

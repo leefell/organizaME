@@ -19,10 +19,13 @@ interface AppState {
   transactions: any[];
   categories: any[];
   installmentPlans: any[];
+  nextMonthTotal: number;
   isLoading: boolean;
+  
   setTransactions: (data: any[]) => void;
   setCategories: (data: any[]) => void;
   setInstallmentPlans: (data: any[]) => void;
+  setNextMonthTotal: (value: number) => void;
   setIsLoading: (value: boolean) => void;
 }
 
@@ -47,9 +50,12 @@ export const useStore = create<AppState>((set) => ({
   transactions: [],
   categories: [],
   installmentPlans: [],
+  nextMonthTotal: 0,
   isLoading: false,
+  
   setTransactions: (transactions) => set({ transactions }),
   setCategories: (categories) => set({ categories }),
   setInstallmentPlans: (installmentPlans) => set({ installmentPlans }),
+  setNextMonthTotal: (nextMonthTotal) => set({ nextMonthTotal }),
   setIsLoading: (isLoading) => set({ isLoading }),
 }));

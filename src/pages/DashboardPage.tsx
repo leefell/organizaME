@@ -1,6 +1,6 @@
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { PieChart, ArrowUpRight, ArrowDownRight, TrendingUp, DollarSign } from 'lucide-react';
+import { PieChart, ArrowUpRight, ArrowDownRight, TrendingUp, DollarSign, CalendarClock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -10,7 +10,7 @@ import { format, subDays, eachDayOfInterval, isSameDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export const DashboardPage = () => {
-  const { transactions, categories, theme, isLoading } = useStore();
+  const { transactions, categories, theme, isLoading, nextMonthTotal } = useStore();
   const navigate = useNavigate();
 
   if (isLoading) {
@@ -81,11 +81,12 @@ export const DashboardPage = () => {
         <p className="text-sm text-muted-foreground mt-1 font-medium">Controle financeiro inteligente e rápido.</p>
       </header>
       
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[
           { label: 'Saldo Total', value: totalBalance, icon: DollarSign, color: totalBalance >= 0 ? 'text-primary' : 'text-red-600', prefix: 'R$' },
-          { label: 'Receitas', value: monthIncome, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
-          { label: 'Despesas', value: monthExpense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' }
+          { label: 'Receitas (Mês)', value: monthIncome, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
+          { label: 'Despesas (Mês)', value: monthExpense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' },
+          { label: 'Previsão Próx. Mês', value: nextMonthTotal, icon: CalendarClock, color: 'text-orange-500', prefix: 'R$' }
         ].map((stat, i) => (
           <motion.div 
             key={i}
@@ -96,7 +97,7 @@ export const DashboardPage = () => {
               <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-primary transition-colors">{stat.label}</span>
               <stat.icon size={18} className={stat.color} />
             </div>
-            <p className={`text-3xl font-black ${stat.color}`}>
+            <p className={`text-2xl font-black ${stat.color}`}>
               {stat.prefix} {stat.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </p>
           </motion.div>

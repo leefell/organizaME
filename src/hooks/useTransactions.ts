@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore';
 import { apiRequest } from './useApi';
 
 export const useTransactions = () => {
-  const { setTransactions, setIsLoading } = useStore();
+  const { setTransactions, setIsLoading, setNextMonthTotal } = useStore();
 
   const loadTransactions = useCallback(async (year?: number, month?: number) => {
     setIsLoading(true);
@@ -21,5 +21,22 @@ export const useTransactions = () => {
     }
   }, [setTransactions, setIsLoading]);
 
-  return { loadTransactions };
+  const loadNextMonthTotal = useCallback(async () => {
+    const now = new Date();
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const year = nextMonth.getFullYear();
+    const month = nextMonth.getMonth();
+    
+    try {
+      const data = await apiRequest(`/api/transactions?year=${year}&month=${month}`);
+      const total = data
+        .filter((t: any) => t.type === 'expense')
+        .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
+      setNextMonthTotal(total);
+    } catch (error) {
+      console.error(error);
+    }
+  }, [setNextMonthTotal]);
+
+  return { loadTransactions, loadNextMonthTotal };
 };
