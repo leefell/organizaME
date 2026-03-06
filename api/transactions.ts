@@ -30,6 +30,22 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(201).json(result.rows[0]);
     }
 
+    if (method === 'PUT') {
+      const { id } = req.query;
+      const { title, amount, type, date, category_id, payment_method, notes, status } = req.body;
+      const query = "UPDATE transactions SET title = $1, amount = $2, type = $3, date = $4, category_id = $5, payment_method = $6, notes = $7, status = $8 WHERE id = $9 RETURNING *";
+      const result = await db.query(query, [title, amount, type, date, category_id, payment_method, notes, status, id]);
+      return res.status(200).json(result.rows[0]);
+    }
+
+    if (method === 'PATCH') {
+      const { id } = req.query;
+      const { status } = req.body;
+      const query = "UPDATE transactions SET status = $1 WHERE id = $2 RETURNING *";
+      const result = await db.query(query, [status, id]);
+      return res.status(200).json(result.rows[0]);
+    }
+
     if (method === 'DELETE') {
       const { id } = req.query;
       await db.query("DELETE FROM transactions WHERE id = $1", [id]);

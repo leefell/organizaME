@@ -1,32 +1,66 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useCategories } from '../hooks/useData';
 import { useStore } from '../store/useStore';
 import { apiRequest } from '../hooks/useApi';
 import toast from 'react-hot-toast';
 
-export const TransactionForm = ({ onClose }: { onClose: () => void }) => {
+interface TransactionFormProps {
+  onClose: () => void;
+  initialData?: any;
+  mode?: 'create' | 'edit' | 'duplicate';
+}
+
+export const TransactionForm = ({ onClose, initialData, mode = 'create' }: TransactionFormProps) => {
   const { data: categories } = useCategories();
   const { triggerRefresh } = useStore();
   const [loading, setLoading] = useState(false);
   const [isInstallment, setIsInstallment] = useState(false);
+  
   const [formData, setFormData] = useState({
-    title: '',
-    amount: '',
-    type: 'expense',
-    date: new Date().toISOString().split('T')[0],
-    category_id: '',
-    payment_method: 'Dinheiro',
-    notes: '',
+    title: initialData?.title || '',
+    amount: initialData?.amount || '',
+    type: initialData?.type || 'expense',
+    date: initialData?.date ? new Date(initialData.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+    category_id: initialData?.category_id || '',
+    payment_method: initialData?.payment_method || 'Dinheiro',
+    notes: initialData?.notes || '',
+    status: initialData?.status || 'paid',
     installment_count: '12'
   });
+
+  // If duplicating, we reset date to today and status to paid
+  useEffect(() => {
+    if (mode === 'duplicate') {
+      setFormData(prev => ({ 
+        ...prev, 
+        date: new Date().toISOString().split('T')[0],
+        status: 'paid'
+      }));
+    }
+  }, [mode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     
     try {
-      if (isInstallment && formData.type === 'expense') {
+      if (mode === 'edit') {
+        await apiRequest(`/api/transactions?id=${initialData.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: formData.title,
+            amount: parseFloat(formData.amount),
+            type: formData.type,
+            date: formData.date,
+            category_id: formData.category_id || (categories?.[0]?.id),
+            payment_method: formData.payment_method,
+            notes: formData.notes,
+            status: formData.status
+          }),
+        });
+        toast.success('Alterações salvas!');
+      } else if (isInstallment && formData.type === 'expense') {
         await apiRequest('/api/installments', {
           method: 'POST',
           body: JSON.stringify({
@@ -52,15 +86,15 @@ export const TransactionForm = ({ onClose }: { onClose: () => void }) => {
             category_id: formData.category_id || (categories?.[0]?.id),
             payment_method: formData.payment_method,
             notes: formData.notes,
-            status: 'paid'
+            status: formData.status
           }),
         });
-        toast.success('Transação salva!');
+        toast.success(mode === 'duplicate' ? 'Transação duplicada!' : 'Transação salva!');
       }
       triggerRefresh();
       onClose();
     } catch (err: any) {
-      toast.error('Erro ao salvar');
+      toast.error('Erro ao processar');
     } finally {
       setLoading(false);
     }
@@ -130,7 +164,7 @@ export const TransactionForm = ({ onClose }: { onClose: () => void }) => {
         </div>
       </div>
       
-      {formData.type === 'expense' && (
+      {mode === 'create' && formData.type === 'expense' && (
         <div className="p-4 bg-secondary/20 rounded-2xl border border-secondary/50 space-y-3">
           <label className="flex items-center justify-between cursor-pointer group">
             <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">Parcelar esta despesa?</span>
@@ -172,6 +206,20 @@ export const TransactionForm = ({ onClose }: { onClose: () => void }) => {
           <option value="Boleto">Boleto</option>
         </select>
       </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Status</label>
+          <select 
+            value={formData.status} 
+            onChange={e => setFormData({ ...formData, status: e.target.value })}
+            className="w-full px-4 py-3 bg-background border border-secondary rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground"
+          >
+            <option value="paid">Pago</option>
+            <option value="pending">Pendente</option>
+          </select>
+        </div>
+      </div>
       
       <div className="flex gap-3 pt-4">
         <button 
@@ -186,7 +234,7 @@ export const TransactionForm = ({ onClose }: { onClose: () => void }) => {
           disabled={loading}
           className="flex-[2] py-3 bg-primary text-secondary rounded-2xl font-bold hover:opacity-90 transition-opacity shadow-lg shadow-primary/20 disabled:opacity-50"
         >
-          {loading ? 'Salvando...' : (isInstallment ? 'Criar Parcelamento' : 'Salvar')}
+          {loading ? 'Processando...' : (mode === 'edit' ? 'Salvar Alterações' : (isInstallment ? 'Criar Parcelamento' : 'Salvar'))}
         </button>
       </div>
     </form>
