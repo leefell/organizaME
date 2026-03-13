@@ -1,17 +1,21 @@
+import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { useNavigate } from 'react-router-dom';
-import { PieChart, ArrowUpRight, ArrowDownRight, TrendingUp, DollarSign, CalendarClock } from 'lucide-react';
+import { PieChart, ArrowUpRight, ArrowDownRight, TrendingUp, DollarSign, CalendarClock, ChevronDown } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart as RePieChart, Pie, Cell, Legend 
 } from 'recharts';
-import { format, subDays, eachDayOfInterval, isSameDay } from 'date-fns';
+import { format, subDays, eachDayOfInterval, isSameDay, startOfMonth, eachMonthOfInterval, isSameMonth, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+
+type RangeOption = '7d' | '12d' | '28d' | '1m' | '6m' | 'all';
 
 export const DashboardPage = () => {
   const { transactions, categories, theme, isLoading, nextMonthTotal } = useStore();
   const navigate = useNavigate();
+  const [range, setRange] = useState<RangeOption>('7d');
 
   if (isLoading) {
     return (
@@ -22,12 +26,12 @@ export const DashboardPage = () => {
   }
 
   const totalBalance = transactions.reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
-  const monthIncome = transactions.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount), 0);
-  const monthExpense = transactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount), 0);
+  const monthIncome = transactions.filter(t => t.type === 'income' && isSameMonth(new Date(t.date), new Date())).reduce((acc, t) => acc + Number(t.amount), 0);
+  const monthExpense = transactions.filter(t => t.type === 'expense' && isSameMonth(new Date(t.date), new Date())).reduce((acc, t) => acc + Number(t.amount), 0);
 
-  // Maiores Gastos por Categoria
+  // Maiores Gastos por Categoria (sempre do mês atual para o card de pizza ser relevante ao contexto imediato)
   const categoryData = transactions
-    .filter(t => t.type === 'expense')
+    .filter(t => t.type === 'expense' && isSameMonth(new Date(t.date), new Date()))
     .reduce((acc: any[], t) => {
       const category = categories?.find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
       const existing = acc.find(item => item.name === category.name);
@@ -40,20 +44,49 @@ export const DashboardPage = () => {
     }, [])
     .sort((a, b) => b.value - a.value);
 
-  // Fluxo de Caixa: Últimos 7 dias reais (com ou sem transações)
-  const last7Days = eachDayOfInterval({
-    start: subDays(new Date(), 6),
-    end: new Date(),
-  });
+  // Fluxo de Caixa Dinâmico
+  const dailyData = useMemo(() => {
+    const now = new Date();
+    
+    if (range === '6m' || range === 'all') {
+      // Agrupamento por Mês
+      let start = subMonths(now, 5);
+      if (range === 'all' && transactions.length > 0) {
+        const earliest = new Date(Math.min(...transactions.map(t => new Date(t.date).getTime())));
+        start = startOfMonth(earliest);
+      }
 
-  const dailyData = last7Days.map(day => {
-    const dayTransactions = transactions.filter(t => isSameDay(new Date(t.date), day));
-    return {
-      date: format(day, 'dd/MM', { locale: ptBR }),
-      income: dayTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
-      expense: dayTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
-    };
-  });
+      const months = eachMonthOfInterval({ start, end: now });
+      return months.map(month => {
+        const monthTrans = transactions.filter(t => isSameMonth(new Date(t.date), month));
+        return {
+          date: format(month, 'MMM/yy', { locale: ptBR }),
+          income: monthTrans.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
+          expense: monthTrans.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
+        };
+      });
+    } else {
+      // Agrupamento por Dia
+      let daysCount = 7;
+      if (range === '12d') daysCount = 12;
+      if (range === '28d') daysCount = 28;
+      if (range === '1m') daysCount = 30;
+
+      const days = eachDayOfInterval({
+        start: subDays(now, daysCount - 1),
+        end: now,
+      });
+
+      return days.map(day => {
+        const dayTransactions = transactions.filter(t => isSameDay(new Date(t.date), day));
+        return {
+          date: format(day, 'dd/MM', { locale: ptBR }),
+          income: dayTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
+          expense: dayTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
+        };
+      });
+    }
+  }, [range, transactions]);
 
   const containerVariants = {
     hidden: { opacity: 0, y: 20 },
@@ -141,11 +174,30 @@ export const DashboardPage = () => {
 
         <motion.div 
           variants={cardVariants}
-          className="lg:col-span-3 p-6 rounded-[2.5rem] border border-secondary bg-background shadow-sm h-[400px] flex flex-col"
+          className="lg:col-span-3 p-6 rounded-[2.5rem] border border-secondary bg-background shadow-sm h-[400px] flex flex-col relative"
         >
-          <h3 className="font-bold mb-6 text-foreground flex items-center gap-2 px-2">
-            <TrendingUp size={20} className="text-primary" /> Fluxo de Caixa (7 dias)
-          </h3>
+          <div className="flex justify-between items-center mb-6 px-2">
+            <h3 className="font-bold text-foreground flex items-center gap-2">
+              <TrendingUp size={20} className="text-primary" /> Fluxo de Caixa
+            </h3>
+            
+            <div className="relative group">
+              <select 
+                value={range}
+                onChange={(e) => setRange(e.target.value as RangeOption)}
+                className="appearance-none bg-secondary/50 border border-secondary text-[10px] font-black uppercase tracking-widest px-4 py-2 pr-8 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer hover:bg-secondary transition-colors text-foreground"
+              >
+                <option value="7d">7 dias</option>
+                <option value="12d">12 dias</option>
+                <option value="28d">28 dias</option>
+                <option value="1m">1 mês</option>
+                <option value="6m">6 meses</option>
+                <option value="all">Tudo</option>
+              </select>
+              <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-50" />
+            </div>
+          </div>
+
           <div className="flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -156,8 +208,8 @@ export const DashboardPage = () => {
                   cursor={{ fill: theme === 'dark' ? '#1e293b' : '#f8fafc' }}
                   contentStyle={{ backgroundColor: theme === 'dark' ? '#0f172a' : '#fff', border: 'none', borderRadius: '16px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }} 
                 />
-                <Bar dataKey="income" fill="#10b981" radius={[6, 6, 0, 0]} name="Receita" barSize={12} />
-                <Bar dataKey="expense" fill="#ef4444" radius={[6, 6, 0, 0]} name="Despesa" barSize={12} />
+                <Bar dataKey="income" fill="#10b981" radius={[6, 6, 0, 0]} name="Receita" barSize={range.includes('d') ? 12 : 30} />
+                <Bar dataKey="expense" fill="#ef4444" radius={[6, 6, 0, 0]} name="Despesa" barSize={range.includes('d') ? 12 : 30} />
               </BarChart>
             </ResponsiveContainer>
           </div>
