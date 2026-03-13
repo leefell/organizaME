@@ -38,13 +38,13 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && location.pathname !== '/login') {
       const now = new Date();
       loadCategories();
       loadTransactions(now.getFullYear(), now.getMonth());
       loadNextMonthTotal();
     }
-  }, [isAuthenticated, loadCategories, loadTransactions, loadNextMonthTotal, refreshTrigger]);
+  }, [isAuthenticated, location.pathname, loadCategories, loadTransactions, loadNextMonthTotal, refreshTrigger]);
 
   const isShowFormAllowed = location.pathname === '/' || location.pathname === '/transactions';
 

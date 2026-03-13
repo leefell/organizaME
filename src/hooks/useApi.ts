@@ -18,13 +18,18 @@ export const useApi = <T>(url: string, options?: RequestInit) => {
         return;
       }
 
-      if (!res.ok) throw new Error('API Error');
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'API Error');
+      }
       
       const json = await res.json();
       setData(json);
     } catch (err: any) {
       setError(err);
-      toast.error('Erro ao carregar dados');
+      if (err.message !== 'Unauthorized') {
+        toast.error(err.message || 'Erro ao carregar dados');
+      }
     } finally {
       setLoading(false);
     }
@@ -47,7 +52,10 @@ export const apiRequest = async (url: string, options?: RequestInit) => {
   });
 
   if (res.status === 401) {
-    window.location.href = '/login';
+    // We don't use window.location.href here to avoid infinite loops.
+    // The App components and Hooks listening to the store will react to setAuthenticated(false)
+    const { useStore } = await import('../store/useStore');
+    useStore.getState().setAuthenticated(false);
     throw new Error('Unauthorized');
   }
 
