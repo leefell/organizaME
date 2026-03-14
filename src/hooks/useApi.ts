@@ -52,9 +52,7 @@ export const apiRequest = async (url: string, options?: RequestInit) => {
   });
 
   if (res.status === 401) {
-    // We don't use window.location.href here to avoid infinite loops.
-    // The App components and Hooks listening to the store will react to setAuthenticated(false)
-    const { useStore } = await import('../store/useStore');
+    // We use the store already imported at the top level
     useStore.getState().setAuthenticated(false);
     throw new Error('Unauthorized');
   }
