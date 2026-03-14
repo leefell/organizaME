@@ -4,20 +4,25 @@ import { apiRequest } from '../hooks/useApi';
 import { Search, Trash2, Copy, Edit2, CheckCircle2, Circle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { TransactionForm } from '../components/TransactionForm';
 
+const safeDate = (dateStr: any) => {
+  const d = new Date(dateStr);
+  return isValid(d) ? d : new Date();
+};
+
 export const TransactionsPage = () => {
-  const { transactions, categories, triggerRefresh, isLoading } = useStore();
+  const { transactions = [], categories = [], triggerRefresh, isLoading } = useStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [editingTransaction, setEditingTransaction] = useState<any>(null);
   const [duplicatingTransaction, setDuplicatingTransaction] = useState<any>(null);
 
   const filteredTransactions = useMemo(() => {
-    return transactions.filter(t => 
-      t.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      t.payment_method.toLowerCase().includes(searchTerm.toLowerCase())
+    return (transactions || []).filter(t => 
+      (t.title || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      (t.payment_method || '').toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [transactions, searchTerm]);
 
@@ -87,16 +92,16 @@ export const TransactionsPage = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-secondary/50">
-                <AnimatePresence>
+                <AnimatePresence mode="popLayout">
                   {filteredTransactions.length === 0 ? (
-                    <motion.tr initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                    <motion.tr initial={{ opacity: 0 }} animate={{ opacity: 1 }} key="empty">
                       <td colSpan={6} className="px-8 py-20 text-center text-muted-foreground italic text-sm font-medium">
                         Nenhuma transação encontrada.
                       </td>
                     </motion.tr>
                   ) : (
                     filteredTransactions.map((t) => {
-                      const cat = categories?.find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
+                      const cat = (categories || []).find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
                       const isPaid = t.status === 'paid';
                       
                       return (
@@ -118,11 +123,11 @@ export const TransactionsPage = () => {
                             </button>
                           </td>
                           <td className="px-4 py-5 text-foreground whitespace-nowrap text-xs font-bold opacity-70 uppercase tracking-tighter">
-                            {format(new Date(t.date), 'dd MMM yyyy', { locale: ptBR })}
+                            {format(safeDate(t.date), 'dd MMM yyyy', { locale: ptBR })}
                           </td>
                           <td className="px-8 py-5">
-                            <p className={`font-black text-foreground text-base tracking-tight ${!isPaid && 'opacity-60'}`}>{t.title}</p>
-                            <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest opacity-60">{t.payment_method}</p>
+                            <p className={`font-black text-foreground text-base tracking-tight ${!isPaid && 'opacity-60'}`}>{t.title || 'Sem título'}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest opacity-60">{t.payment_method || 'N/A'}</p>
                           </td>
                           <td className="px-8 py-5 whitespace-nowrap">
                             <span 
@@ -133,7 +138,7 @@ export const TransactionsPage = () => {
                             </span>
                           </td>
                           <td className={`px-8 py-5 text-right font-black text-lg whitespace-nowrap ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                            {t.type === 'income' ? '+' : '-'} R$ {Number(t.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                            {t.type === 'income' ? '+' : '-'} R$ {Number(t.amount || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                           </td>
                           <td className="px-8 py-5 text-center">
                             <div className="flex items-center justify-center gap-1">

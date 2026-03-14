@@ -7,15 +7,108 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   PieChart as RePieChart, Pie, Cell, Legend 
 } from 'recharts';
-import { format, subDays, eachDayOfInterval, isSameDay, startOfMonth, eachMonthOfInterval, isSameMonth, subMonths } from 'date-fns';
+import { format, subDays, eachDayOfInterval, isSameDay, startOfMonth, eachMonthOfInterval, isSameMonth, subMonths, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 type RangeOption = '7d' | '12d' | '28d' | '1m' | '6m' | 'all';
 
+const safeDate = (dateStr: any) => {
+  const d = new Date(dateStr);
+  return isValid(d) ? d : new Date();
+};
+
 export const DashboardPage = () => {
-  const { transactions, categories, theme, isLoading, nextMonthTotal } = useStore();
+  const { transactions = [], categories = [], theme, isLoading, nextMonthTotal = 0 } = useStore();
   const navigate = useNavigate();
   const [range, setRange] = useState<RangeOption>('7d');
+
+  const stats = useMemo(() => {
+    try {
+      const now = new Date();
+      const filtered = (transactions || []).filter(t => isSameMonth(safeDate(t.date), now));
+      
+      const balance = (transactions || []).reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
+      const income = filtered.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const expense = filtered.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+      return { balance, income, expense };
+    } catch (e) {
+      return { balance: 0, income: 0, expense: 0 };
+    }
+  }, [transactions]);
+
+  const categoryData = useMemo(() => {
+    try {
+      const now = new Date();
+      return (transactions || [])
+        .filter(t => t.type === 'expense' && isSameMonth(safeDate(t.date), now))
+        .reduce((acc: any[], t) => {
+          const category = (categories || []).find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
+          const existing = acc.find(item => item.name === category.name);
+          if (existing) {
+            existing.value += Number(t.amount || 0);
+          } else {
+            acc.push({ name: category.name, value: Number(t.amount || 0), color: category.color });
+          }
+          return acc;
+        }, [])
+        .sort((a, b) => b.value - a.value);
+    } catch (e) {
+      return [];
+    }
+  }, [transactions, categories]);
+
+  const dailyData = useMemo(() => {
+    try {
+      const now = new Date();
+      
+      if (range === '6m' || range === 'all') {
+        let start = subMonths(now, 5);
+        
+        if (range === 'all' && (transactions || []).length > 0) {
+          const validDates = transactions
+            .map(t => new Date(t.date).getTime())
+            .filter(t => !isNaN(t));
+          
+          if (validDates.length > 0) {
+            start = startOfMonth(new Date(Math.min(...validDates)));
+          }
+        }
+
+        if (!isValid(start)) start = startOfMonth(now);
+
+        const months = eachMonthOfInterval({ start, end: now });
+        return months.map(month => {
+          const monthTrans = transactions.filter(t => isSameMonth(safeDate(t.date), month));
+          return {
+            date: format(month, 'MMM/yy', { locale: ptBR }),
+            income: monthTrans.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount || 0), 0),
+            expense: monthTrans.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount || 0), 0),
+          };
+        });
+      } else {
+        let daysCount = 7;
+        if (range === '12d') daysCount = 12;
+        if (range === '28d') daysCount = 28;
+        if (range === '1m') daysCount = 30;
+
+        const start = subDays(now, daysCount - 1);
+        const days = eachDayOfInterval({ start, end: now });
+
+        return days.map(day => {
+          const dayTransactions = transactions.filter(t => isSameDay(safeDate(t.date), day));
+          return {
+            date: format(day, 'dd/MM', { locale: ptBR }),
+            income: dayTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount || 0), 0),
+            expense: dayTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount || 0), 0),
+          };
+        });
+      }
+    } catch (e) {
+      console.error("Error calculating dailyData:", e);
+      return [];
+    }
+  }, [range, transactions]);
 
   if (isLoading) {
     return (
@@ -24,69 +117,6 @@ export const DashboardPage = () => {
       </div>
     );
   }
-
-  const totalBalance = transactions.reduce((acc, t) => acc + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
-  const monthIncome = transactions.filter(t => t.type === 'income' && isSameMonth(new Date(t.date), new Date())).reduce((acc, t) => acc + Number(t.amount), 0);
-  const monthExpense = transactions.filter(t => t.type === 'expense' && isSameMonth(new Date(t.date), new Date())).reduce((acc, t) => acc + Number(t.amount), 0);
-
-  // Maiores Gastos por Categoria (sempre do mês atual para o card de pizza ser relevante ao contexto imediato)
-  const categoryData = transactions
-    .filter(t => t.type === 'expense' && isSameMonth(new Date(t.date), new Date()))
-    .reduce((acc: any[], t) => {
-      const category = categories?.find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
-      const existing = acc.find(item => item.name === category.name);
-      if (existing) {
-        existing.value += Number(t.amount);
-      } else {
-        acc.push({ name: category.name, value: Number(t.amount), color: category.color });
-      }
-      return acc;
-    }, [])
-    .sort((a, b) => b.value - a.value);
-
-  // Fluxo de Caixa Dinâmico
-  const dailyData = useMemo(() => {
-    const now = new Date();
-    
-    if (range === '6m' || range === 'all') {
-      // Agrupamento por Mês
-      let start = subMonths(now, 5);
-      if (range === 'all' && transactions.length > 0) {
-        const earliest = new Date(Math.min(...transactions.map(t => new Date(t.date).getTime())));
-        start = startOfMonth(earliest);
-      }
-
-      const months = eachMonthOfInterval({ start, end: now });
-      return months.map(month => {
-        const monthTrans = transactions.filter(t => isSameMonth(new Date(t.date), month));
-        return {
-          date: format(month, 'MMM/yy', { locale: ptBR }),
-          income: monthTrans.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
-          expense: monthTrans.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
-        };
-      });
-    } else {
-      // Agrupamento por Dia
-      let daysCount = 7;
-      if (range === '12d') daysCount = 12;
-      if (range === '28d') daysCount = 28;
-      if (range === '1m') daysCount = 30;
-
-      const days = eachDayOfInterval({
-        start: subDays(now, daysCount - 1),
-        end: now,
-      });
-
-      return days.map(day => {
-        const dayTransactions = transactions.filter(t => isSameDay(new Date(t.date), day));
-        return {
-          date: format(day, 'dd/MM', { locale: ptBR }),
-          income: dayTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount), 0),
-          expense: dayTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount), 0),
-        };
-      });
-    }
-  }, [range, transactions]);
 
   const containerVariants = {
     hidden: { opacity: 0, y: 20 },
@@ -116,9 +146,9 @@ export const DashboardPage = () => {
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Saldo Total', value: totalBalance, icon: DollarSign, color: totalBalance >= 0 ? 'text-primary' : 'text-red-600', prefix: 'R$' },
-          { label: 'Receitas (Mês)', value: monthIncome, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
-          { label: 'Despesas (Mês)', value: monthExpense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' },
+          { label: 'Saldo Total', value: stats.balance, icon: DollarSign, color: stats.balance >= 0 ? 'text-primary' : 'text-red-600', prefix: 'R$' },
+          { label: 'Receitas (Mês)', value: stats.income, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
+          { label: 'Despesas (Mês)', value: stats.expense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' },
           { label: 'Previsão Próx. Mês', value: nextMonthTotal, icon: CalendarClock, color: 'text-orange-500', prefix: 'R$' }
         ].map((stat, i) => (
           <motion.div 
@@ -230,7 +260,7 @@ export const DashboardPage = () => {
           </button>
         </div>
         <div className="space-y-2">
-          {transactions.slice(0, 5).map((t, idx) => (
+          {(transactions || []).slice(0, 5).map((t, idx) => (
             <motion.div 
               key={t.id} 
               initial={{ opacity: 0, x: -10 }}
@@ -240,21 +270,21 @@ export const DashboardPage = () => {
             >
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-sm font-black shadow-inner ${t.type === 'income' ? 'bg-green-500/10 text-green-600' : 'bg-red-500/10 text-red-600'}`}>
-                  {t.title[0].toUpperCase()}
+                  {(t.title || '?')[0].toUpperCase()}
                 </div>
                 <div>
                   <p className="font-bold text-foreground group-hover:text-primary transition-colors">{t.title}</p>
                   <p className="text-[10px] text-muted-foreground uppercase font-black tracking-tighter opacity-70">
-                    {t.payment_method} • {format(new Date(t.date), 'dd MMM yyyy', { locale: ptBR })}
+                    {t.payment_method} • {format(safeDate(t.date), 'dd MMM yyyy', { locale: ptBR })}
                   </p>
                 </div>
               </div>
               <p className={`font-black text-lg ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                {t.type === 'income' ? '+' : '-'} R$ {Number(t.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                {t.type === 'income' ? '+' : '-'} R$ {Number(t.amount || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </p>
             </motion.div>
           ))}
-          {transactions.length === 0 && (
+          {(transactions || []).length === 0 && (
             <div className="text-center py-10 text-muted-foreground italic font-medium">Nenhuma transação este mês.</div>
           )}
         </div>
