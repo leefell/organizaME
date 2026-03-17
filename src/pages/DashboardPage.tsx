@@ -29,6 +29,16 @@ export const DashboardPage = () => {
   const [nextMonthExpenses, setNextMonthExpenses] = useState<any[]>([]);
   const [isLoadingNextMonth, setIsLoadingNextMonth] = useState(false);
 
+  const [isMonthExpenseModalOpen, setIsMonthExpenseModalOpen] = useState(false);
+
+  const topMonthExpenses = useMemo(() => {
+    const now = new Date();
+    return (transactions || [])
+      .filter(t => t.type === 'expense' && isSameMonth(safeDate(t.date), now))
+      .sort((a, b) => Number(b.amount) - Number(a.amount))
+      .slice(0, 5);
+  }, [transactions]);
+
   const fetchNextMonthExpenses = async () => {
     setIsLoadingNextMonth(true);
     try {
@@ -189,13 +199,13 @@ export const DashboardPage = () => {
         {[
           { label: 'Saldo Total', value: stats.balance, icon: DollarSign, color: stats.balance >= 0 ? 'text-primary' : 'text-red-600', prefix: 'R$' },
           { label: 'Receitas (Mês)', value: stats.income, icon: ArrowUpRight, color: 'text-green-600', prefix: '+R$' },
-          { label: 'Despesas (Mês)', value: stats.expense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$' },
-          { label: 'Previsão Próx. Mês', value: nextMonthTotal, icon: CalendarClock, color: 'text-orange-500', prefix: 'R$', isClickable: true }
+          { label: 'Despesas (Mês)', value: stats.expense, icon: ArrowDownRight, color: 'text-red-600', prefix: '-R$', isClickable: true, onClick: () => setIsMonthExpenseModalOpen(true) },
+          { label: 'Previsão Próx. Mês', value: nextMonthTotal, icon: CalendarClock, color: 'text-orange-500', prefix: 'R$', isClickable: true, onClick: handleOpenNextMonthModal }
         ].map((stat, i) => (
           <motion.div 
             key={i}
             variants={cardVariants}
-            onClick={stat.isClickable ? handleOpenNextMonthModal : undefined}
+            onClick={stat.onClick}
             className={`p-6 rounded-[2rem] border border-secondary bg-background shadow-sm hover:shadow-xl hover:border-primary/20 transition-all duration-300 group ${stat.isClickable ? 'cursor-pointer hover:border-primary/50' : ''}`}
           >
             <div className="flex justify-between items-center mb-2">
@@ -385,6 +395,57 @@ export const DashboardPage = () => {
                             <CheckCircle size={20} />
                           </button>
                         </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isMonthExpenseModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setIsMonthExpenseModalOpen(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-background border border-secondary p-6 lg:p-8 rounded-[2.5rem] w-full max-w-lg shadow-2xl relative z-10 max-h-[80vh] flex flex-col"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-2xl font-black text-foreground tracking-tight">Maiores Despesas do Mês</h3>
+                <button onClick={() => setIsMonthExpenseModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+                  <XCircle size={24} />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+                {topMonthExpenses.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground italic">Nenhuma despesa este mês.</div>
+                ) : (
+                  topMonthExpenses.map(t => {
+                    const cat = (categories || []).find(c => c.id === t.category_id) || { name: 'Outros', color: '#94a3b8' };
+                    return (
+                      <div key={t.id} className="flex items-center justify-between p-4 rounded-2xl border border-secondary/50 bg-secondary/10">
+                        <div className="flex-1">
+                          <p className="font-bold text-foreground">{t.title}</p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
+                            <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{cat.name}</span>
+                          </div>
+                        </div>
+                        <p className="font-black text-red-500">
+                          R$ {Number(t.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </p>
                       </div>
                     );
                   })
