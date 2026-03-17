@@ -30,7 +30,7 @@ export const useTransactions = () => {
     try {
       const data = await apiRequest(`/api/transactions?year=${year}&month=${month}`);
       const total = data
-        .filter((t: any) => t.type === 'expense')
+        .filter((t: any) => t.type === 'expense' && t.status !== 'paid')
         .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
       setNextMonthTotal(total);
     } catch (error) {
