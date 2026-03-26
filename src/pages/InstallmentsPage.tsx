@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useInstallmentPlans, useCategories } from '../hooks/useData';
 import { Calendar, Layers, CreditCard, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -5,24 +6,30 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { apiRequest } from '../hooks/useApi';
 import { useStore } from '../store/useStore';
+import { ConfirmModal } from '../components/ConfirmModal';
 import toast from 'react-hot-toast';
 
 export const InstallmentsPage = () => {
   const { data: plans, loading } = useInstallmentPlans();
   const { data: categories } = useCategories();
   const { triggerRefresh } = useStore();
+  
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [planToDelete, setPlanToDelete] = useState<{ id: string; title: string } | null>(null);
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Deseja realmente excluir o parcelamento "${title}"? Todas as parcelas vinculadas também serão removidas.`)) {
-      return;
-    }
+  const handleDelete = async () => {
+    if (!planToDelete) return;
 
+    setIsDeleting(true);
     try {
-      await apiRequest(`/api/installments?id=${id}`, { method: 'DELETE' });
+      await apiRequest(`/api/installments?id=${planToDelete.id}`, { method: 'DELETE' });
       toast.success('Parcelamento excluído com sucesso');
       triggerRefresh();
+      setPlanToDelete(null);
     } catch (error: any) {
       toast.error(error.message || 'Erro ao excluir parcelamento');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -72,7 +79,7 @@ export const InstallmentsPage = () => {
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <button 
-                      onClick={() => handleDelete(plan.id, plan.title)}
+                      onClick={() => setPlanToDelete({ id: plan.id, title: plan.title })}
                       className="p-2 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full transition-colors"
                       title="Excluir parcelamento"
                     >
@@ -103,6 +110,17 @@ export const InstallmentsPage = () => {
           })}
         </div>
       )}
+
+      <ConfirmModal 
+        isOpen={!!planToDelete}
+        onClose={() => setPlanToDelete(null)}
+        onConfirm={handleDelete}
+        isLoading={isDeleting}
+        title="Excluir Parcelamento"
+        description={`Deseja realmente excluir o parcelamento "${planToDelete?.title}"? Todas as parcelas vinculadas também serão removidas permanentemente.`}
+        confirmText="Excluir tudo"
+        variant="danger"
+      />
     </motion.div>
   );
 };
