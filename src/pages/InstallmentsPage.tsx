@@ -1,12 +1,30 @@
 import { useInstallmentPlans, useCategories } from '../hooks/useData';
-import { Calendar, Layers, CreditCard } from 'lucide-react';
+import { Calendar, Layers, CreditCard, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { apiRequest } from '../hooks/useApi';
+import { useStore } from '../store/useStore';
+import toast from 'react-hot-toast';
 
 export const InstallmentsPage = () => {
   const { data: plans, loading } = useInstallmentPlans();
   const { data: categories } = useCategories();
+  const { triggerRefresh } = useStore();
+
+  const handleDelete = async (id: string, title: string) => {
+    if (!confirm(`Deseja realmente excluir o parcelamento "${title}"? Todas as parcelas vinculadas também serão removidas.`)) {
+      return;
+    }
+
+    try {
+      await apiRequest(`/api/installments?id=${id}`, { method: 'DELETE' });
+      toast.success('Parcelamento excluído com sucesso');
+      triggerRefresh();
+    } catch (error: any) {
+      toast.error(error.message || 'Erro ao excluir parcelamento');
+    }
+  };
 
   return (
     <motion.div 
@@ -52,9 +70,18 @@ export const InstallmentsPage = () => {
                       <span className="text-[10px] uppercase font-black tracking-[0.1em]">{plan.payment_method}</span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-black text-red-600 text-2xl tracking-tighter">R$ {Number(plan.total_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                    <span className="px-2 py-0.5 rounded-lg bg-secondary text-[9px] font-black uppercase text-muted-foreground">{plan.installment_count}x</span>
+                  <div className="flex flex-col items-end gap-2">
+                    <button 
+                      onClick={() => handleDelete(plan.id, plan.title)}
+                      className="p-2 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-full transition-colors"
+                      title="Excluir parcelamento"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                    <div className="text-right">
+                      <p className="font-black text-red-600 text-2xl tracking-tighter">R$ {Number(plan.total_amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                      <span className="px-2 py-0.5 rounded-lg bg-secondary text-[9px] font-black uppercase text-muted-foreground">{plan.installment_count}x</span>
+                    </div>
                   </div>
                 </div>
 

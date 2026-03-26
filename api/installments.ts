@@ -45,6 +45,35 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    if (method === 'DELETE') {
+      const { id } = req.query;
+
+      if (!id) {
+        return res.status(400).json({ error: "ID is required" });
+      }
+
+      await db.query("BEGIN");
+
+      try {
+        // First delete transactions associated with the plan
+        await db.query("DELETE FROM transactions WHERE installment_plan_id = $1", [id]);
+        
+        // Then delete the plan itself
+        const result = await db.query("DELETE FROM installment_plans WHERE id = $1", [id]);
+
+        if (result.rowCount === 0) {
+          await db.query("ROLLBACK");
+          return res.status(404).json({ error: "Plan not found" });
+        }
+
+        await db.query("COMMIT");
+        return res.status(204).end();
+      } catch (e) {
+        await db.query("ROLLBACK");
+        throw e;
+      }
+    }
+
     return res.status(405).end();
   } catch (error: any) {
     console.error("Installments API Error:", error);
