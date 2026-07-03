@@ -1,6 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { db } from './_lib/db.js';
 import { authMiddleware } from './_lib/auth.js';
+import { transactionSchema, patchSchema } from './_types/transactions.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
@@ -24,7 +25,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (method === 'POST') {
-      const { id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id } = req.body;
+      const parsed = transactionSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.issues });
+      
+      const { id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id } = parsed.data;
       const query = "INSERT INTO transactions (id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *";
       const result = await db.query(query, [id, title, amount, type, date, category_id, payment_method, notes, status, installment_plan_id]);
       return res.status(201).json(result.rows[0]);
@@ -32,7 +36,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (method === 'PUT') {
       const { id } = req.query;
-      const { title, amount, type, date, category_id, payment_method, notes, status } = req.body;
+      const parsed = transactionSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.issues });
+      
+      const { title, amount, type, date, category_id, payment_method, notes, status } = parsed.data;
       const query = "UPDATE transactions SET title = $1, amount = $2, type = $3, date = $4, category_id = $5, payment_method = $6, notes = $7, status = $8 WHERE id = $9 RETURNING *";
       const result = await db.query(query, [title, amount, type, date, category_id, payment_method, notes, status, id]);
       return res.status(200).json(result.rows[0]);
@@ -40,7 +47,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (method === 'PATCH') {
       const { id } = req.query;
-      const { status } = req.body;
+      const parsed = patchSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.issues });
+      
+      const { status } = parsed.data;
       const query = "UPDATE transactions SET status = $1 WHERE id = $2 RETURNING *";
       const result = await db.query(query, [status, id]);
       return res.status(200).json(result.rows[0]);
@@ -55,7 +65,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).end();
   } catch (error: any) {
     console.error("Transactions API Error:", error);
-    return res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 }
 

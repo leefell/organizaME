@@ -1,6 +1,7 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { db } from './_lib/db.js';
 import { authMiddleware } from './_lib/auth.js';
+import { postCategorySchema } from './_types/categories.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
@@ -12,7 +13,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (method === 'POST') {
-      const { id, name, color } = req.body;
+      const parsed = postCategorySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'Invalid input', details: parsed.error.issues });
+      }
+      const { id, name, color } = parsed.data;
       const result = await db.query(
         'INSERT INTO categories (id, name, color) VALUES ($1, $2, $3) RETURNING *',
         [id, name, color]
@@ -28,7 +33,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(405).end();
   } catch (error: any) {
-    return res.status(500).json({ error: error.message });
+    console.error("Categories API Error:", error);
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 }
 

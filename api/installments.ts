@@ -2,6 +2,7 @@ import { VercelRequest, VercelResponse } from '@vercel/node';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from './_lib/db.js';
 import { authMiddleware } from './_lib/auth.js';
+import { installmentSchema } from './_types/installments.js';
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   const { method } = req;
@@ -13,7 +14,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (method === 'POST') {
-      const { title, total_amount, installment_count, start_date, category_id, payment_method, type } = req.body;
+      const parsed = installmentSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid input', details: parsed.error.issues });
+      
+      const { title, total_amount, installment_count, start_date, category_id, payment_method, type } = parsed.data;
       const planId = uuidv4();
 
       await db.query("BEGIN");
@@ -77,7 +81,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).end();
   } catch (error: any) {
     console.error("Installments API Error:", error);
-    return res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: 'Internal Server Error' });
   }
 }
 

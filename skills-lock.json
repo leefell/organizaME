@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "skills": {
+    "api-security-schemathesis": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "api-security-schemathesis/SKILL.md",
+      "computedHash": "18b7ff309eb4088823abe210b49b2fbf0aa56a1e9eecdb5bf66dfcbf9f215c48"
+    },
+    "sca-npm-audit": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "sca-npm-audit/SKILL.md",
+      "computedHash": "45aa370016a558269c349bcab5a5d4fb85decd5afee1b8c919e8e74c1002103b"
+    },
+    "secret-scan-gitleaks": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "secret-scan-gitleaks/SKILL.md",
+      "computedHash": "b7d75bc9b89a9ccadd573661fea05c9c3c2215383c61efb061fdf3964eeb466d"
+    },
+    "secure-coding-audit": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "secure-coding-audit/SKILL.md",
+      "computedHash": "1ff78ef0e58ef2f9467df953170cdd08e1705f96119fe5907714e5844d7cc346"
+    },
+    "secure-coding-generate": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "secure-coding-generate/SKILL.md",
+      "computedHash": "7349f123178826b17f178916f2c3ed5f725be6b14a9d76637d2d64d5e535fba4"
+    },
+    "semgrep-sast-scan": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "sast-semgrep/SKILL.md",
+      "computedHash": "edc35ddd2f8af4e440db3c1390d864fedb9e5124c3c55d652be02883cc9593ab"
+    },
+    "semgrep-secret-scan": {
+      "source": "vchirrav/product-security-ai-skills",
+      "sourceType": "github",
+      "skillPath": "secret-scan-semgrep/SKILL.md",
+      "computedHash": "6ce5c235d8b4b346842b368b685e8c194ce913a5216ab169f49297c461d4cddd"
+    }
+  }
+}
