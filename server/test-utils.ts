@@ -2,7 +2,7 @@ import type { Hono } from 'hono'
 import { createApp } from './app.ts'
 import { createTestDb } from './db/test-db.ts'
 import { readEnv, type AppEnv } from './env.ts'
-import type { AppDeps, HonoEnv } from './http.ts'
+import type { AppDeps, HonoEnv, PushPayload, PushTarget, SendPush } from './http.ts'
 import type { Db } from './db/types.ts'
 
 /** "Agora" padrão dos testes: 2026-11-19 12:00 em São Paulo. */
@@ -14,6 +14,8 @@ export interface TestApp {
   app: Hono<HonoEnv>
   db: Db
   deps: AppDeps
+  /** Pushes "enviados" pelo sendPush falso dos testes. */
+  pushes: { target: PushTarget; payload: PushPayload }[]
   /** Faz o setup (se preciso) e o login; devolve o header Cookie da sessão. */
   login(): Promise<string>
   /** Requisição JSON com cookie e Origin corretos. */
@@ -21,10 +23,12 @@ export interface TestApp {
 }
 
 /** App sobre um banco PGlite novo. `over` troca dependências (relógio, env...). */
-export async function testApp(over: { db?: Db; now?: () => Date; env?: Partial<AppEnv> } = {}): Promise<TestApp> {
+export async function testApp(over: { db?: Db; now?: () => Date; env?: Partial<AppEnv>; sendPush?: SendPush } = {}): Promise<TestApp> {
   const db = over.db ?? (await createTestDb())
+  const pushes: TestApp['pushes'] = []
   const deps: AppDeps = {
     db,
+    sendPush: over.sendPush ?? (async (target, payload) => (pushes.push({ target, payload }), { ok: true })),
     now: over.now ?? (() => TEST_NOW),
     passwordCost: 4,
     env: { ...readEnv({}), SETUP_TOKEN: 'setup-token-de-teste', CRON_SECRET: 'cron-secret-de-teste', ...over.env },
@@ -52,7 +56,7 @@ export async function testApp(over: { db?: Db; now?: () => Date; env?: Partial<A
     return cookieFrom(res)
   }
 
-  return { app, db, deps, login, req }
+  return { app, db, deps, pushes, login, req }
 }
 
 /** `om_session=...` a partir do Set-Cookie de uma resposta. */

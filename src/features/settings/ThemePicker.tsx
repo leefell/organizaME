@@ -1,3 +1,4 @@
+import { useSession, useUpdateSettings } from '@/api/queries.ts'
 import { useTheme } from '@/theme/theme-context.ts'
 import { THEME_LABELS, THEME_PREFERENCES, type ThemeName, type ThemePreference } from '@/theme/themes.ts'
 
@@ -22,6 +23,13 @@ function Preview({ theme }: { theme: ThemeName }) {
 /** Escolha de tema com pré-visualização ao vivo (spec 5.5, Ajustes). */
 export function ThemePicker() {
   const { theme, setTheme } = useTheme()
+  const session = useSession()
+  const update = useUpdateSettings()
+  // Aplica na hora e guarda no servidor (vale em outros aparelhos).
+  const choose = (t: ThemePreference) => {
+    setTheme(t)
+    if (session.data) update.mutate({ theme: t })
+  }
   return (
     <fieldset>
       <legend className="text-title">Tema</legend>
@@ -35,7 +43,7 @@ export function ThemePicker() {
                 name="theme"
                 value={t}
                 checked={checked}
-                onChange={() => setTheme(t)}
+                onChange={() => choose(t)}
                 className="peer sr-only"
               />
               <span

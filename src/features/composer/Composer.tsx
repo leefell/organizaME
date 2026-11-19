@@ -19,12 +19,15 @@ export interface SendInput {
 }
 
 /** Resultado do envio: 'ok' apaga o rascunho; os outros devolvem o texto ao campo. */
-export type SendOutcome = 'ok' | 'missing_amount' | 'offline' | 'error'
+export type SendOutcome = 'ok' | 'missing_amount' | 'no_credit_card' | 'amount_too_large' | 'installment_too_small' | 'offline' | 'error'
 
 const newClientId = () => crypto.randomUUID()
 
 const ERRORS: Record<Exclude<SendOutcome, 'ok'>, string> = {
   missing_amount: 'Faltou o valor. Ex.: 32 almoço',
+  no_credit_card: 'Para parcelar, cadastre um cartão de crédito em Ajustes.',
+  amount_too_large: 'Valor grande demais. Confira os zeros.',
+  installment_too_small: 'Cada parcela precisa de pelo menos 1 centavo. Diminua o número de vezes.',
   offline: 'Sem conexão. O texto ficou guardado; tente de novo.',
   error: 'Não deu para lançar agora. O texto ficou guardado; tente de novo.',
 }

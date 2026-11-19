@@ -12,7 +12,15 @@ try {
 
 const url = process.env.DATABASE_URL?.trim() || undefined
 const { db } = await createDb(url)
-const app = createApp({ db, now: () => new Date(), env: readEnv(process.env) })
+const app = createApp({
+  db,
+  now: () => new Date(),
+  env: readEnv(process.env),
+  sendPush: async (target, payload) => {
+    console.log('[push dev] não enviado:', payload.body, '→', target.endpoint.slice(0, 40))
+    return { ok: true }
+  },
+})
 const port = Number(process.env.PORT ?? 8787)
 
 serve({ fetch: app.fetch, port }, (info) => {

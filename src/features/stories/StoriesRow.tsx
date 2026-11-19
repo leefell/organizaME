@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import type { Story } from '@shared/types.ts'
 import { useStories } from '@/api/queries.ts'
-import { STORY_LABELS } from './pages.ts'
+import { STORY_ICONS, STORY_LABELS } from './pages.ts'
 import { StoryViewer } from './StoryViewer.tsx'
 
 /**
@@ -52,6 +52,9 @@ export function StoriesRow() {
                     className="size-[52px]"
                     style={{ background: `var(--story-fill-${s.colorIndex})`, borderRadius: 9999, opacity: s.seen ? 0.55 : 1 }}
                   />
+                  <span aria-hidden="true" className="pointer-events-none absolute text-[24px] leading-none">
+                    {STORY_ICONS[s.kind]}
+                  </span>
                 </span>
                 <span className={`max-w-16 truncate text-caption ${s.seen ? 'text-ink-soft' : 'text-ink'}`}>{STORY_LABELS[s.kind]}</span>
               </button>

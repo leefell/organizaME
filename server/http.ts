@@ -4,7 +4,20 @@ import type { z } from 'zod'
 import type { AppEnv } from './env.ts'
 import type { Db } from './db/types.ts'
 
+export interface PushTarget {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+}
+export interface PushPayload {
+  title: string
+  body: string
+  url: string
+}
+/** Envia um Web Push. `gone`: a inscrição expirou (404/410) e deve ser apagada. */
+export type SendPush = (target: PushTarget, payload: PushPayload) => Promise<{ ok: boolean; gone?: boolean }>
+
 export interface AppDeps {
+  sendPush: SendPush
   db: Db
   now: () => Date
   env: AppEnv

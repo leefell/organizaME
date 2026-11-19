@@ -1,4 +1,5 @@
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { OfflineSync } from '@/api/OfflineSync.tsx'
 import { useSession } from '@/api/queries.ts'
 import { useCurrentMonth } from '@/lib/clock.ts'
 
@@ -48,6 +49,7 @@ export function AppShell() {
           </NavLink>
         </nav>
       </header>
+      <OfflineSync />
       <main id="conteudo" className="flex flex-1 flex-col">
         <Outlet />
       </main>

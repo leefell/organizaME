@@ -83,8 +83,10 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api.logout(),
     onSettled: () => {
-      qc.clear()
+      // Marca a sessão como encerrada (a casca leva para /entrar) e descarta os dados do usuário.
+      // Não usa qc.clear(): ele desligaria o observador da sessão na casca.
       qc.setQueryData(qk.me, false)
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== qk.me[0] })
     },
   })
 }

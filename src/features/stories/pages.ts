@@ -12,6 +12,18 @@ export const STORY_LABELS: Record<StoryKind, string> = {
   review: 'Revisar',
 }
 
+/** Ícone curto dentro do anel, para dar leitura antes de abrir. */
+export const STORY_ICONS: Record<StoryKind, string> = {
+  due: '🧾',
+  statement: '💳',
+  yesterday: '📅',
+  'category-shift': '📊',
+  budget: '🎯',
+  wrapped: '🎁',
+  streak: '🔥',
+  review: '🏷️',
+}
+
 /** Uma tela do visualizador. O "Wrapped" do dia 1º vira 3 telas da mesma história. */
 export interface StoryPage {
   story: Story

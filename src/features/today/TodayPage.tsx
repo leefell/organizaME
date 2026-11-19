@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { addMonthsToKey } from '@shared/dates.ts'
 import type { Transaction } from '@shared/types.ts'
 import { isApiError } from '@/api/client.ts'
+import { dequeue, enqueue } from '@/api/offline-queue.ts'
 import {
   optimisticTransaction,
   useCreateEntry,
@@ -77,8 +78,15 @@ export function TodayPage() {
         })
         return 'ok'
       } catch (e) {
-        if (isApiError(e, 422) && e.code === 'missing_amount') return 'missing_amount'
-        if (isApiError(e, 0)) return 'offline'
+        if (isApiError(e, 422)) {
+          if (e.code === 'missing_amount' || e.code === 'no_credit_card' || e.code === 'amount_too_large' || e.code === 'installment_too_small') return e.code
+        }
+        if (isApiError(e, 0)) {
+          // Sem rede: guarda na fila e lança quando a rede voltar (mesmo clientId, sem duplicar).
+          enqueue({ text, clientId, ...(Object.keys(overrides).length ? { overrides } : {}) })
+          setFeedback({ id: clientId, message: 'Sem rede: lança quando a conexão voltar', onUndo: () => dequeue(clientId) })
+          return 'ok'
+        }
         return 'error'
       } finally {
         setFlying(null)

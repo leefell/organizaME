@@ -10,6 +10,7 @@ import { categoryRoutes, parserContextRoutes, paymentMethodRoutes, settingsRoute
 import { botEntryRoutes, entryRoutes, installmentRoutes, transactionRoutes } from './routes/transactions.ts'
 import { DomainError } from './services/entries.ts'
 import { monthRoutes, recurrenceRoutes, statementRoutes } from './routes/months.ts'
+import { cronRoutes, exportRoutes, pushRoutes, storyRoutes } from './routes/extras.ts'
 import { SECURITY_HEADERS } from './security.ts'
 
 export type { AppDeps } from './http.ts'
@@ -44,6 +45,12 @@ export function createApp(deps: AppDeps): Hono<HonoEnv> {
   app.route('/recurrences', recurrenceRoutes)
   app.route('/months', monthRoutes)
   app.route('/statements', statementRoutes)
+  app.route('/stories', storyRoutes)
+  app.route('/push', pushRoutes)
+  app.route('/export.csv', exportRoutes)
+
+  // Vercel Cron: Authorization: Bearer CRON_SECRET
+  app.route('/cron', cronRoutes)
 
   // Bot: só Authorization: Bearer
   app.route('/v1/entries', botEntryRoutes)
