@@ -8,6 +8,8 @@ export interface AppDeps {
   db: Db
   now: () => Date
   env: AppEnv
+  /** Custo do bcrypt (padrão 12; os testes usam 4). */
+  passwordCost?: number
 }
 
 export type HonoEnv = {

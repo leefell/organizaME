@@ -1,8 +1,8 @@
-import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from 'motion/react'
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { fade, gentle } from '@/motion/springs.ts'
-import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery.ts'
+import { DESKTOP_QUERY, useMediaQuery, usePrefersReducedMotion } from '@/lib/useMediaQuery.ts'
 
 export interface SheetProps {
   open: boolean
@@ -23,7 +23,7 @@ const FOCUSABLE =
  */
 export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
   const desktop = useMediaQuery(DESKTOP_QUERY)
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const dragControls = useDragControls()

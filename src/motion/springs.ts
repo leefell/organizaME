@@ -1,4 +1,5 @@
-import { useReducedMotion, type Transition } from 'motion/react'
+import type { Transition } from 'motion/react'
+import { usePrefersReducedMotion } from '@/lib/useMediaQuery.ts'
 
 /** Fichas, toggles, marcar como pago, toque em botão. */
 export const snappy = { type: 'spring', stiffness: 520, damping: 38 } as const satisfies Transition
@@ -17,6 +18,6 @@ export const TAP_SCALE = 0.94
 
 /** Devolve a mola pedida, ou o fade curto se o usuário pediu menos movimento. */
 export function useSpring(name: SpringName): Transition {
-  const reduce = useReducedMotion()
+  const reduce = usePrefersReducedMotion()
   return reduce ? fade : springs[name]
 }

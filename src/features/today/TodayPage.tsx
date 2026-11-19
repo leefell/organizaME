@@ -14,6 +14,7 @@ import {
 import { Composer, type SendInput, type SendOutcome } from '@/features/composer/Composer.tsx'
 import { categoryName } from '@/features/composer/labels.ts'
 import { useCurrentMonth, useToday } from '@/lib/clock.ts'
+import { StoriesRow } from '@/features/stories/StoriesRow.tsx'
 import { FeedbackToast, type Feedback } from './FeedbackToast.tsx'
 import { FreeSummary } from './FreeSummary.tsx'
 import { TodayList } from './TodayList.tsx'
@@ -90,6 +91,7 @@ export function TodayPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-gutter pt-6 pb-48">
+      <StoriesRow />
       {view.data ? (
         <FreeSummary view={view.data} openStatements={openStatements} methods={methods} />
       ) : view.isError ? (

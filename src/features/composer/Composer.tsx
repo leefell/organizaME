@@ -138,7 +138,7 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
             ref={inputRef}
             value={text}
             onChange={(e) => change(e.target.value)}
-            placeholder="32 almoço"
+            placeholder="Ex.: 32 almoço"
             aria-label="Lançamento"
             aria-describedby={hint ? hintId : undefined}
             aria-invalid={missingAmount || undefined}

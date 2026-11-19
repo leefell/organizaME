@@ -18,3 +18,8 @@ export function useMediaQuery(query: string): boolean {
     () => false,
   )
 }
+
+/** prefers-reduced-motion: reduce, reativo (o do motion é lido uma vez só). */
+export function usePrefersReducedMotion(): boolean {
+  return useMediaQuery('(prefers-reduced-motion: reduce)')
+}
