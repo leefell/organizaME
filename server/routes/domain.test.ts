@@ -122,3 +122,27 @@ describe('PATCH /transactions', () => {
     expect(toPix.statementMonth).toBeNull()
   })
 })
+
+
+describe('editar o cartão recalcula a fatura (Peneira)', () => {
+  it('fechamento 28 → 10: compra de 20/11 vai de 2026-12 para 2027-01', async () => {
+    const { t, cookie, s, entry } = await setup()
+    const tx = ((await (await entry('50 lanche nubank', 'a', { date: '2026-11-20' })).json()) as EntryResult).transactions[0]!
+    expect(tx.statementMonth).toBe('2026-12')
+    expect((await t.req('PATCH', `/api/payment-methods/${s.nubank.id}`, { cookie, body: { closingDay: 10 } })).status).toBe(200)
+    const [row] = await t.db.select().from(transactions).where(eq(transactions.id, tx.id))
+    expect(row!.statementMonth).toBe('2027-01')
+  })
+
+  it('crédito → pix: zera a fatura e marca como pagas as compras já passadas', async () => {
+    const { t, cookie, s, entry } = await setup()
+    const past = ((await (await entry('50 lanche nubank', 'a')).json()) as EntryResult).transactions[0]!
+    const future = ((await (await entry('80 show nubank 5/12', 'b')).json()) as EntryResult).transactions[0]!
+    const res = await t.req('PATCH', `/api/payment-methods/${s.nubank.id}`, { cookie, body: { kind: 'pix', closingDay: null, dueDay: null } })
+    expect(res.status).toBe(200)
+    const [p] = await t.db.select().from(transactions).where(eq(transactions.id, past.id))
+    const [f] = await t.db.select().from(transactions).where(eq(transactions.id, future.id))
+    expect(p).toMatchObject({ statementMonth: null, status: 'paid' })
+    expect(f).toMatchObject({ statementMonth: null, status: 'pending' })
+  })
+})

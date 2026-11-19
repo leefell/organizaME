@@ -6,7 +6,7 @@ import { idParamSchema, loginBodySchema, passkeyLoginVerifyBodySchema, passkeyRe
 import { sha256 } from '../auth/crypto.ts'
 import { authenticationOptions, registrationOptions, verifyAuthentication, verifyRegistration } from '../auth/passkey.ts'
 import { verifyPassword } from '../auth/password.ts'
-import { clientIp, isLimited, recordFailure, resetLimit } from '../auth/rate-limit.ts'
+import { clientIp, hit, loginAttemptLimited, loginSucceeded, PASSKEY_OPTIONS_MAX_PER_IP } from '../auth/rate-limit.ts'
 import { clearSessionCookie, requireSession, SESSION_COOKIE, startSession } from '../auth/session.ts'
 import { credentials, passkeys, sessions } from '../db/schema.ts'
 import { fail, validate, type HonoEnv } from '../http.ts'
@@ -18,16 +18,12 @@ const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s)
 export const authPublicRoutes = new Hono<HonoEnv>()
   .post('/login', validate('json', loginBodySchema), async (c) => {
     const { db, now } = c.get('deps')
-    const key = `login:${clientIp(c)}`
-    const t = now()
-    if (await isLimited(db, key, t)) return fail(c, 429, 'too_many_attempts')
+    // Conta a tentativa antes do bcrypt: em paralelo, ninguém passa da checagem de graça.
+    if (await loginAttemptLimited(db, c, now())) return fail(c, 429, 'too_many_attempts')
     const [cred] = await db.select().from(credentials)
     const ok = !!cred && (await verifyPassword(c.req.valid('json').password, cred.passwordHash))
-    if (!ok) {
-      await recordFailure(db, key, t)
-      return fail(c, 401, 'invalid_credentials')
-    }
-    await resetLimit(db, key)
+    if (!ok) return fail(c, 401, 'invalid_credentials')
+    await loginSucceeded(db, c)
     await startSession(c)
     return c.body(null, 204)
   })
@@ -39,19 +35,16 @@ export const authPublicRoutes = new Hono<HonoEnv>()
   })
   .post('/passkey/login/options', async (c) => {
     const { db, env, now } = c.get('deps')
+    if ((await hit(db, `passkey-options:${clientIp(c)}`, now())) > PASSKEY_OPTIONS_MAX_PER_IP) return fail(c, 429, 'too_many_attempts')
     return c.json(await authenticationOptions(db, env, now()))
   })
   .post('/passkey/login/verify', validate('json', passkeyLoginVerifyBodySchema), async (c) => {
     const { db, env, now } = c.get('deps')
-    const key = `login:${clientIp(c)}`
-    if (await isLimited(db, key, now())) return fail(c, 429, 'too_many_attempts')
+    if (await loginAttemptLimited(db, c, now())) return fail(c, 429, 'too_many_attempts')
     const response = c.req.valid('json').response as unknown as AuthenticationResponseJSON
     const ok = await verifyAuthentication(db, env, now(), response).catch(() => false)
-    if (!ok) {
-      await recordFailure(db, key, now())
-      return fail(c, 401, 'invalid_credentials')
-    }
-    await resetLimit(db, key)
+    if (!ok) return fail(c, 401, 'invalid_credentials')
+    await loginSucceeded(db, c)
     await startSession(c)
     return c.body(null, 204)
   })

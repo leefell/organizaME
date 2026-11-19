@@ -1,4 +1,4 @@
-import { eq, or, sql } from 'drizzle-orm'
+import { and, eq, lte, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {
@@ -16,6 +16,9 @@ import type { Db } from '../db/types.ts'
 import { fail, validate, type HonoEnv } from '../http.ts'
 import { loadParserContext } from '../services/context.ts'
 import { getSettingsRow, isUuid, toCategory, toPaymentMethod, toSettings } from '../services/mappers.ts'
+import { statementMonthFor } from '../services/transactions.ts'
+import { APP_TZ, todayIn } from '../../shared/dates.ts'
+import type { PaymentMethod } from '../../shared/types.ts'
 
 async function inUse(db: Db, column: 'categoryId' | 'paymentMethodId', id: string): Promise<boolean> {
   const [t] = await db.select({ n: sql<number>`1` }).from(transactions).where(eq(transactions[column], id)).limit(1)
@@ -24,6 +27,24 @@ async function inUse(db: Db, column: 'categoryId' | 'paymentMethodId', id: strin
   if (r) return true
   const [p] = await db.select({ n: sql<number>`1` }).from(installmentPlans).where(eq(installmentPlans[column], id)).limit(1)
   return !!p
+}
+
+/**
+ * Fechamento, vencimento ou tipo do cartão mudou: recalcula a fatura das compras ainda não pagas.
+ * Se deixou de ser crédito, zera statement_month de todas e marca como pagas as que já passaram.
+ */
+async function recalcStatements(db: Db, method: PaymentMethod, today: string): Promise<void> {
+  const own = and(eq(transactions.paymentMethodId, method.id), eq(transactions.skipped, false))
+  if (method.kind !== 'credit') {
+    await db.update(transactions).set({ statementMonth: null }).where(own)
+    await db.update(transactions).set({ status: 'paid' }).where(and(own, eq(transactions.status, 'pending'), lte(transactions.date, today)))
+    return
+  }
+  const pending = await db.select().from(transactions).where(and(own, eq(transactions.status, 'pending')))
+  for (const t of pending) {
+    const statementMonth = statementMonthFor(t.date, t.kind, method)
+    if (statementMonth !== t.statementMonth) await db.update(transactions).set({ statementMonth }).where(eq(transactions.id, t.id))
+  }
 }
 
 const archivedAt = (archived: boolean | undefined, now: Date) => (archived === undefined ? {} : { archivedAt: archived ? now : null })
@@ -79,8 +100,13 @@ export const paymentMethodRoutes = new Hono<HonoEnv>()
     const merged = { ...current, ...rest }
     const check = z.object({}).superRefine((_, ctx) => checkPaymentMethodDays(merged, ctx)).safeParse({})
     if (!check.success) return fail(c, 400, 'invalid_body', check.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })))
-    const [row] = await db.update(paymentMethods).set({ ...rest, ...archivedAt(archived, now()) }).where(eq(paymentMethods.id, id)).returning()
-    return c.json(toPaymentMethod(row!))
+    const billingChanged = merged.kind !== current.kind || merged.closingDay !== current.closingDay || merged.dueDay !== current.dueDay
+    const row = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(paymentMethods).set({ ...rest, ...archivedAt(archived, now()) }).where(eq(paymentMethods.id, id)).returning()
+      if (billingChanged) await recalcStatements(tx as unknown as Db, toPaymentMethod(updated!), todayIn(APP_TZ, now()))
+      return updated!
+    })
+    return c.json(toPaymentMethod(row))
   })
   .delete('/:id', validate('param', idParamSchema), async (c) => {
     const { db, now } = c.get('deps')

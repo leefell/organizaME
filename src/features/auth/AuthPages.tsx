@@ -6,6 +6,7 @@ import { isApiError } from '@/api/client.ts'
 import { qk, useLogin, useSetupStatus } from '@/api/queries.ts'
 import { Button } from '@/components/Button.tsx'
 import { readDraft } from '@/features/composer/draft.ts'
+import { passkeyAvailable } from '@/lib/passkey.ts'
 import { applyStarter } from './starter.ts'
 
 const fieldInput =
@@ -40,7 +41,7 @@ function AuthLayout({ title, lead, children }: { title: string; lead: string; ch
   )
 }
 
-const supportsPasskey = () => typeof window !== 'undefined' && 'PublicKeyCredential' in window
+const supportsPasskey = () => passkeyAvailable()
 
 /** Entrar: passkey primeiro, senha como alternativa. */
 export function SignInPage() {

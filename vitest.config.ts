@@ -12,6 +12,8 @@ export default mergeConfig(
             name: 'node',
             environment: 'node',
             include: ['shared/**/*.test.ts', 'server/**/*.test.ts'],
+            // O 1º teste de cada arquivo sobe o PGlite e migra o template; sob carga passa de 5 s.
+            testTimeout: 30_000,
           },
         },
         {

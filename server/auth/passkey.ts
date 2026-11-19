@@ -5,7 +5,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, lt } from 'drizzle-orm'
 import { passkeys, webauthnChallenges } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
 import type { AppEnv } from '../env.ts'
@@ -14,7 +14,9 @@ const CHALLENGE_MS = 5 * 60_000
 const RP_NAME = 'organizaME'
 const USER_ID = new TextEncoder().encode('organizame-owner')
 
+/** Grava o challenge (vale 5 min) e apaga os vencidos, para a tabela não crescer sem limite. */
 async function saveChallenge(db: Db, challenge: string, purpose: 'register' | 'login', now: Date) {
+  await db.delete(webauthnChallenges).where(lt(webauthnChallenges.expiresAt, now))
   await db.insert(webauthnChallenges).values({ challenge, purpose, expiresAt: new Date(now.getTime() + CHALLENGE_MS) })
 }
 

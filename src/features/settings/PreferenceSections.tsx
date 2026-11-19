@@ -16,6 +16,7 @@ import {
 } from '@/api/queries.ts'
 import { Button } from '@/components/Button.tsx'
 import { useQueryClient } from '@tanstack/react-query'
+import { passkeyAvailable } from '@/lib/passkey.ts'
 import { ItemRow, Section, SelectField, TextField } from './ui.tsx'
 
 const dt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca')
@@ -105,6 +106,7 @@ export function SecuritySection() {
 
   return (
     <>
+      {passkeyAvailable() && (
       <Section title="Passkeys" action={<Button variant="plain" onClick={addPasskey}>Criar passkey</Button>}>
         <ul>
           {(passkeys.data ?? []).map((p) => (
@@ -123,6 +125,7 @@ export function SecuritySection() {
         {passkeys.isSuccess && passkeys.data.length === 0 && <p className="text-body text-ink-soft">Nenhuma passkey. Crie uma para entrar sem senha.</p>}
         {pkMsg && <p className="mt-2 text-caption text-ink-soft" role="status">{pkMsg}</p>}
       </Section>
+      )}
 
       <Section title="Sessões ativas">
         <ul>

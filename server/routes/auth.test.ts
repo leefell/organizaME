@@ -169,3 +169,44 @@ describe('headers globais', () => {
     expect(res.headers.get('referrer-policy')).toBe('same-origin')
   })
 })
+
+
+describe('revisão final (Peneira)', () => {
+  it('50 logins errados em paralelo: no máximo 5 chegam a checar a senha', async () => {
+    const t = await testApp()
+    await t.req('POST', '/api/setup', { body: { setupToken: 'setup-token-de-teste', password: TEST_PASSWORD } })
+    const res = await Promise.all(Array.from({ length: 50 }, () => t.req('POST', '/api/auth/login', { body: { password: 'errada' } })))
+    const statuses = res.map((r) => r.status)
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5)
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(45)
+  })
+
+  it('limite global: 20 falhas de IPs diferentes bloqueiam o 21º IP', async () => {
+    const t = await testApp()
+    await t.req('POST', '/api/setup', { body: { setupToken: 'setup-token-de-teste', password: TEST_PASSWORD } })
+    for (let i = 0; i < 20; i++) {
+      await t.req('POST', '/api/auth/login', { body: { password: 'errada' }, headers: { 'x-forwarded-for': `10.0.0.${i}` } })
+    }
+    const res = await t.req('POST', '/api/auth/login', { body: { password: TEST_PASSWORD }, headers: { 'x-forwarded-for': '10.0.1.1' } })
+    expect(res.status).toBe(429)
+  })
+
+  it('options de passkey: apaga challenges vencidos e limita por IP', async () => {
+    const t = await testApp()
+    await t.db.insert(webauthnChallenges).values({ challenge: 'velho', purpose: 'login', expiresAt: new Date(TEST_NOW.getTime() - 1000) })
+    for (let i = 0; i < 20; i++) expect((await t.req('POST', '/api/auth/passkey/login/options')).status).toBe(200)
+    const rows = await t.db.select().from(webauthnChallenges)
+    expect(rows.some((r) => r.challenge === 'velho')).toBe(false)
+    expect(rows).toHaveLength(20)
+    expect((await t.req('POST', '/api/auth/passkey/login/options')).status).toBe(429)
+  })
+
+  it('Origin do preview (VERCEL_URL e VERCEL_BRANCH_URL) é aceita; outra continua 403', async () => {
+    const t = await testApp({ env: { VERCEL_URL: 'organizame-abc123.vercel.app', VERCEL_BRANCH_URL: 'organizame-git-rebuild.vercel.app' } })
+    const cookie = await t.login()
+    const post = (origin: string) => t.req('POST', '/api/tokens', { cookie, body: { name: 'bot' }, headers: { origin } })
+    expect((await post('https://organizame-abc123.vercel.app')).status).toBe(201)
+    expect((await post('https://organizame-git-rebuild.vercel.app')).status).toBe(201)
+    expect((await post('https://outro.vercel.app')).status).toBe(403)
+  })
+})

@@ -4,7 +4,8 @@ import { build as viteBuild } from 'vite'
 import { SECURITY_HEADERS } from '../server/security.ts'
 
 // Monta .vercel/output (Build Output API v3): estáticos do Vite + uma função Node com a API
-// inteira empacotada pelo esbuild (sem aliases nem imports .ts em runtime) + rotas, headers e cron.
+// inteira empacotada pelo esbuild (sem aliases nem imports .ts em runtime) + rotas e headers.
+// Sem cron da Vercel (o plano Hobby só permite cron diário): o lembrete vem de .github/workflows/reminder.yml.
 const OUT = '.vercel/output'
 const FUNC = `${OUT}/functions/api.func`
 
@@ -46,7 +47,6 @@ writeFileSync(
         { src: '^/api(?:/.*)?$', dest: '/api' },
         { src: '^/(.*)$', dest: '/index.html' },
       ],
-      crons: [{ path: '/api/cron/reminder', schedule: '0 * * * *' }],
     },
     null,
     2,
