@@ -2,7 +2,7 @@ import type { Db } from './types.ts'
 
 export type { Db } from './types.ts'
 
-export const LOCAL_PGLITE_DIR = '.data/pglite'
+export const LOCAL_PGLITE_DIR = process.env.PGLITE_DIR?.trim() || '.data/pglite'
 
 /**
  * Neon se houver `url` (DATABASE_URL); senão PGlite persistido em `.data/pglite`, com migrations
