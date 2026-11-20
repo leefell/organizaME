@@ -87,6 +87,11 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
     payStatement: (pm, m, b) => json('POST', `/statements/${id(pm)}/${id(m)}/pay`, b ?? {}),
     unpayStatement: (pm, m) => json('POST', `/statements/${id(pm)}/${id(m)}/unpay`),
     getMetrics: (m) => json('GET', `/metrics?month=${id(m)}`),
+    getSavings: () => json('GET', '/savings'),
+    createSavingsBox: (b) => json('POST', '/savings/boxes', b),
+    updateSavingsBox: (x, b) => json('PATCH', `/savings/boxes/${id(x)}`, b),
+    deleteSavingsBox: (x) => empty('DELETE', `/savings/boxes/${id(x)}`),
+    setSavingsBalance: (x, b) => json('POST', `/savings/boxes/${id(x)}/balance`, b),
 
     getStories: () => json('GET', '/stories'),
     markStorySeen: (k) => empty('POST', `/stories/${id(k)}/seen`),

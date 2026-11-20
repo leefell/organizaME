@@ -18,3 +18,6 @@ export type StoryKind = 'due' | 'statement' | 'yesterday' | 'category-shift' | '
 export interface Story { key: string; kind: StoryKind; colorIndex: 0 | 1 | 2 | 3 | 4; headline: string; detail: string | null; data: Record<string, unknown>; action: { label: string; type: 'mark-paid' | 'set-category' | 'open-month'; payload: Record<string, unknown> } | null; seen: boolean }
 export interface CardMetrics { paymentMethodId: string; currentStatement: Statement | null; upcoming: { month: MonthKey; totalCents: Cents }[]; remainingCents: Cents; endsMonth: MonthKey | null }
 export interface Metrics { pace: { day: number; currentCents: Cents; previousCents: Cents | null }[]; byCategory: MonthTotals['byCategory']; history: { month: MonthKey; incomeCents: Cents; expenseCents: Cents; freeCents: Cents }[]; daily: { date: ISODate; expenseCents: Cents }[]; cards: CardMetrics[] }
+/** Caixinha de poupança: saldo informado à mão, fora do fluxo do mês (não entra em livres, totais nem métricas). */
+export interface SavingsBox { id: string; name: string; emoji: string; goalCents: Cents | null; balanceCents: Cents; updatedOn: ISODate | null; archivedAt: string | null }
+export interface SavingsOverview { totalCents: Cents; boxes: SavingsBox[]; history: { date: ISODate; totalCents: Cents }[] }

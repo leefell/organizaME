@@ -15,6 +15,13 @@
       "when": 1795202251632,
       "tag": "0001_round2",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795203230696,
+      "tag": "0002_savings",
+      "breakpoints": true
     }
   ]
 }

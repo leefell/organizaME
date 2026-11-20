@@ -34,6 +34,7 @@ import type {
   Transaction,
 } from '@shared/types.ts'
 import { ApiError, type ApiClient } from './client.ts'
+import { createSavingsStore } from './savings-mock.ts'
 import { createSeed, initialStatus, statementMonthFor, type MockSeed } from './seed.ts'
 
 export interface MockOptions {
@@ -68,6 +69,7 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
   let authenticated = opts.authenticated ?? true
   let seq = 0
   const entryResults = new Map<string, EntryResult>()
+  const savings = createSavingsStore(() => todayIn(APP_TZ, now()), () => new Date(now()).toISOString())
   const payments = new Map<string, { paidAt: string; paidCents: number; wasPending: string[]; carryoverId: string | null }>()
   const tokens: (ApiToken & { token: string })[] = []
   const passkeys: Passkey[] = []
@@ -601,6 +603,11 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         return s
       }),
     getMetrics: (month) => run(() => metrics(month)),
+    getSavings: () => run(() => savings.overview()),
+    createSavingsBox: (b) => run(() => savings.create(b)),
+    updateSavingsBox: (id, b) => run(() => savings.update(id, b)),
+    deleteSavingsBox: (id) => run(() => savings.archive(id)),
+    setSavingsBalance: (id, b) => run(() => savings.setBalance(id, b)),
 
     getStories: () => run((): Story[] => stories()),
     markStorySeen: (key) =>

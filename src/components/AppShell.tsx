@@ -35,8 +35,9 @@ export function AppShell() {
         Pular para o conteúdo
       </a>
       <header className="flex items-center justify-between px-gutter pt-[max(env(safe-area-inset-top),12px)] lg:px-8">
-        <span className="text-body-strong">organizaME</span>
-        <nav aria-label="Principal" className="-mr-2 flex gap-1">
+        {/* Abaixo de 400 px a marca sai para os quatro links caberem. */}
+        <span className="hidden text-body-strong min-[400px]:inline">organizaME</span>
+        <nav aria-label="Principal" className="-mr-2 ml-auto flex gap-0.5 min-[400px]:gap-1">
           <NavLink to="/" end className={({ isActive }) => linkClass(isActive)}>
             Hoje
           </NavLink>
@@ -44,6 +45,9 @@ export function AppShell() {
           <Link to={`/mes/${month}`} className={linkClass(inMonth)} aria-current={inMonth ? 'page' : undefined}>
             Mês
           </Link>
+          <NavLink to="/caixinhas" className={({ isActive }) => linkClass(isActive)}>
+            Caixinhas
+          </NavLink>
           <NavLink to="/ajustes" className={({ isActive }) => linkClass(isActive)}>
             Ajustes
           </NavLink>

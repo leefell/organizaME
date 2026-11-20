@@ -171,6 +171,34 @@ export const statementPayments = pgTable(
   (t) => [primaryKey({ columns: [t.paymentMethodId, t.month] }), check('statement_payments_paid_nonneg', sql`${t.paidCents} >= 0`)],
 )
 
+/** Caixinhas de poupança (saldo manual, fora do fluxo do mês). */
+export const savingsBoxes = pgTable(
+  'savings_boxes',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    emoji: text('emoji').notNull().default(''),
+    goalCents: integer('goal_cents'),
+    sort: integer('sort').notNull().default(0),
+    archivedAt: ts('archived_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [check('savings_boxes_goal_nonneg', sql`${t.goalCents} is null or ${t.goalCents} >= 0`)],
+)
+
+/** Saldo informado de uma caixinha num dia (um por dia; o mesmo dia substitui). */
+export const savingsSnapshots = pgTable(
+  'savings_snapshots',
+  {
+    id: id(),
+    boxId: uuid('box_id').notNull().references(() => savingsBoxes.id, { onDelete: 'cascade' }),
+    balanceCents: integer('balance_cents').notNull(),
+    recordedOn: day('recorded_on').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [check('savings_snapshots_balance_nonneg', sql`${t.balanceCents} >= 0`), unique('savings_snapshots_box_day').on(t.boxId, t.recordedOn)],
+)
+
 export const parserMemory = pgTable(
   'parser_memory',
   {

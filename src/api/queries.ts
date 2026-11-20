@@ -18,6 +18,7 @@ import type { Category, MonthKey, MonthView, ParsedEntry, ParserContext, Transac
 import { useToday } from '@/lib/clock.ts'
 import { useApi } from './api-context.ts'
 import { isApiError } from './client.ts'
+import type { SavingsBalanceBody, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
 /** Chaves de cache. Tudo que muda dinheiro invalida `month` e `stories`. */
 export const qk = {
@@ -30,6 +31,7 @@ export const qk = {
   months: ['month'] as const,
   month: (m: MonthKey) => ['month', m] as const,
   metricsAll: ['metrics'] as const,
+  savings: ['savings'] as const,
   metrics: (m: MonthKey) => ['metrics', m] as const,
   stories: ['stories'] as const,
   recurrences: ['recurrences'] as const,
@@ -348,6 +350,47 @@ export function useUnpayStatement() {
 export function useMetrics(month: MonthKey) {
   const api = useApi()
   return useQuery({ queryKey: qk.metrics(month), queryFn: () => api.getMetrics(month) })
+}
+
+// Caixinhas -------------------------------------------------------------
+
+export function useSavings() {
+  const api = useApi()
+  return useQuery({ queryKey: qk.savings, queryFn: () => api.getSavings() })
+}
+
+function useSavingsMutation<V>(fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>) {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (v: V) => fn(api, v), onSettled: () => qc.invalidateQueries({ queryKey: qk.savings }) })
+}
+
+export const useCreateSavingsBox = () => useSavingsMutation((api, b: SavingsBoxCreate) => api.createSavingsBox(b))
+export const useUpdateSavingsBox = () =>
+  useSavingsMutation((api, { id, ...b }: SavingsBoxUpdate & { id: string }) => api.updateSavingsBox(id, b))
+export const useArchiveSavingsBox = () => useSavingsMutation((api, id: string) => api.deleteSavingsBox(id))
+
+/** Atualiza o saldo de hoje. Otimista: o total e a caixinha mudam na hora. */
+export function useSetSavingsBalance() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...b }: SavingsBalanceBody & { id: string }) => api.setSavingsBalance(id, b),
+    onMutate: async ({ id, balanceCents }) => {
+      await qc.cancelQueries({ queryKey: qk.savings })
+      const prev = qc.getQueryData<SavingsOverview>(qk.savings)
+      if (prev) {
+        const boxes = prev.boxes.map((b) => (b.id === id ? { ...b, balanceCents } : b))
+        const totalCents = boxes.filter((b) => !b.archivedAt).reduce((s, b) => s + b.balanceCents, 0)
+        qc.setQueryData<SavingsOverview>(qk.savings, { ...prev, boxes, totalCents })
+      }
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.savings, ctx.prev)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.savings }),
+  })
 }
 
 // Recorrências ------------------------------------------------------------

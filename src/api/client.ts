@@ -39,6 +39,7 @@ import type {
   Story,
   Transaction,
 } from '@shared/types.ts'
+import type { SavingsBalanceBody, SavingsBox, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
 /**
  * Contrato do front com o back: um método por rota da tabela HTTP do plano.
@@ -113,6 +114,15 @@ export interface ApiClient {
   unpayStatement(paymentMethodId: string, month: MonthKey): Promise<Statement>
   /** GET /metrics?month= → ritmo, categorias, histórico, dias e cartões. */
   getMetrics(month: MonthKey): Promise<Metrics>
+
+  // Caixinhas (poupança manual, fora do fluxo do mês) -------------------
+  getSavings(): Promise<SavingsOverview>
+  createSavingsBox(body: SavingsBoxCreate): Promise<SavingsBox>
+  updateSavingsBox(id: string, body: SavingsBoxUpdate): Promise<SavingsBox>
+  /** DELETE arquiva a caixinha (sai do total). */
+  deleteSavingsBox(id: string): Promise<void>
+  /** Saldo do dia (mesmo dia substitui). */
+  setSavingsBalance(id: string, body: SavingsBalanceBody): Promise<SavingsBox>
 
   // Histórias -----------------------------------------------------------
   getStories(): Promise<Story[]>

@@ -18,6 +18,7 @@ import { useCurrentMonth, useToday } from '@/lib/clock.ts'
 import { StoriesRow } from '@/features/stories/StoriesRow.tsx'
 import { FeedbackToast, type Feedback } from './FeedbackToast.tsx'
 import { FreeSummary } from './FreeSummary.tsx'
+import { SavedLine } from './SavedLine.tsx'
 import { TodayList } from './TodayList.tsx'
 import { feedbackMessage, rowKey } from './today-utils.ts'
 
@@ -101,7 +102,10 @@ export function TodayPage() {
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-gutter pt-6 pb-48">
       <StoriesRow />
       {view.data ? (
-        <FreeSummary view={view.data} openStatements={openStatements} methods={methods} />
+        <>
+          <FreeSummary view={view.data} openStatements={openStatements} methods={methods} />
+          <SavedLine />
+        </>
       ) : view.isError ? (
         <p className="text-body text-ink-soft">Não deu para carregar o mês. Puxe para atualizar ou tente de novo em instantes.</p>
       ) : (

@@ -3,6 +3,7 @@ import { AppShell } from '@/components/AppShell.tsx'
 import { SetupPage, SignInPage } from '@/features/auth/AuthPages.tsx'
 import { DevComponentsPage } from '@/features/dev/DevComponentsPage.tsx'
 import { MonthPage } from '@/features/month/MonthPage.tsx'
+import { SavingsPage } from '@/features/savings/SavingsPage.tsx'
 import { SettingsPage } from '@/features/settings/SettingsPage.tsx'
 import { TodayPage } from '@/features/today/TodayPage.tsx'
 
@@ -14,6 +15,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <TodayPage /> },
       { path: 'mes', element: <MonthPage /> },
       { path: 'mes/:month', element: <MonthPage /> },
+      { path: 'caixinhas', element: <SavingsPage /> },
       { path: 'ajustes/*', element: <SettingsPage /> },
       ...(import.meta.env.DEV ? [{ path: 'dev/componentes', element: <DevComponentsPage /> }] : []),
     ],

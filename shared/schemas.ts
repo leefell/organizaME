@@ -15,6 +15,8 @@ import type {
   Story,
   Transaction,
   Metrics,
+  SavingsBox,
+  SavingsOverview,
 } from './types.ts'
 
 // ---------------------------------------------------------------------------
@@ -223,6 +225,41 @@ export const metricsQuerySchema = z.object({ month: monthKeySchema })
 
 /** POST /statements/:pm/:month/pay. Sem valor (ou valor ≥ total) paga tudo; menor cria o saldo na fatura seguinte. */
 export const statementPayBodySchema = z.strictObject({ amountCents: centsSchema.optional() })
+
+export const savingsBoxSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  emoji: z.string().max(16),
+  goalCents: centsNonNegativeSchema.nullable(),
+  balanceCents: centsNonNegativeSchema,
+  updatedOn: isoDateSchema.nullable(),
+  archivedAt: timestampSchema.nullable(),
+})
+/** GET /savings */
+export const savingsOverviewSchema = z.object({
+  totalCents: centsNonNegativeSchema,
+  boxes: z.array(savingsBoxSchema),
+  history: z.array(z.object({ date: isoDateSchema, totalCents: centsNonNegativeSchema })),
+})
+/** POST /savings/boxes */
+export const savingsBoxCreateSchema = z.strictObject({
+  name: nameSchema,
+  emoji: z.string().max(16).default(''),
+  goalCents: centsNonNegativeSchema.nullable().default(null),
+})
+/** PATCH /savings/boxes/:id (`archived: false` desarquiva; `sort` reordena). */
+export const savingsBoxUpdateSchema = z.strictObject({
+  name: nameSchema.optional(),
+  emoji: z.string().max(16).optional(),
+  goalCents: centsNonNegativeSchema.nullable().optional(),
+  sort: z.int().min(0).optional(),
+  archived: z.boolean().optional(),
+})
+/** POST /savings/boxes/:id/balance. `recordedOn` omitido = hoje; mesmo dia substitui o saldo. */
+export const savingsBalanceBodySchema = z.strictObject({
+  balanceCents: centsNonNegativeSchema,
+  recordedOn: isoDateSchema.optional(),
+})
 
 export const errorSchema = z.object({ error: z.string(), details: z.unknown().optional() })
 
@@ -507,6 +544,9 @@ export type ApiToken = z.infer<typeof apiTokenSchema>
 export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBodySchema>
 export type ApiError = z.infer<typeof errorSchema>
 export type StatementPayBody = z.infer<typeof statementPayBodySchema>
+export type SavingsBoxCreate = z.input<typeof savingsBoxCreateSchema>
+export type SavingsBoxUpdate = z.infer<typeof savingsBoxUpdateSchema>
+export type SavingsBalanceBody = z.infer<typeof savingsBalanceBodySchema>
 export type Passkey = z.infer<typeof passkeySchema>
 export type Session = z.infer<typeof sessionSchema>
 export type DeleteResult = z.infer<typeof deleteResultSchema>
@@ -533,4 +573,6 @@ export type SchemaContractChecks = [
   Assert<Equals<z.infer<typeof entryResultSchema>, EntryResult>>,
   Assert<Equals<z.infer<typeof storySchema>, Story>>,
   Assert<Equals<z.infer<typeof metricsSchema>, Metrics>>,
+  Assert<Equals<z.infer<typeof savingsBoxSchema>, SavingsBox>>,
+  Assert<Equals<z.infer<typeof savingsOverviewSchema>, SavingsOverview>>,
 ]
