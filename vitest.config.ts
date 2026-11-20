@@ -23,6 +23,8 @@ export default mergeConfig(
             environment: 'jsdom',
             include: ['src/**/*.test.{ts,tsx}'],
             setupFiles: ['./src/test/setup.ts'],
+            // Testes de tela com mock e timers passam de 5 s quando a suíte inteira roda em paralelo.
+            testTimeout: 15_000,
           },
         },
       ],
