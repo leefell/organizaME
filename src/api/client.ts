@@ -28,6 +28,7 @@ import type {
 import type {
   Category,
   EntryResult,
+  Metrics,
   MonthKey,
   MonthView,
   ParserContext,
@@ -103,8 +104,15 @@ export interface ApiClient {
   deleteRecurrence(id: string): Promise<void>
 
   getMonth(month: MonthKey): Promise<MonthView>
-  /** POST /statements/:pm/:month/pay → Statement com status 'paid' */
-  payStatement(paymentMethodId: string, month: MonthKey): Promise<Statement>
+  /**
+   * POST /statements/:pm/:month/pay → Statement pago. Com `amountCents` menor
+   * que o total, o resto vira "Saldo da fatura" (carryover) na fatura seguinte.
+   */
+  payStatement(paymentMethodId: string, month: MonthKey, body?: { amountCents?: number }): Promise<Statement>
+  /** POST /statements/:pm/:month/unpay → desfaz o pagamento (e o saldo criado). */
+  unpayStatement(paymentMethodId: string, month: MonthKey): Promise<Statement>
+  /** GET /metrics?month= → ritmo, categorias, histórico, dias e cartões. */
+  getMetrics(month: MonthKey): Promise<Metrics>
 
   // Histórias -----------------------------------------------------------
   getStories(): Promise<Story[]>

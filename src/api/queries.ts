@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { addMonthsToKey, monthKeyOf } from '@shared/dates.ts'
+import { monthKeyOf } from '@shared/dates.ts'
 import { computeMonthTotals } from '@shared/month.ts'
 import type {
   CategoryCreate,
@@ -29,6 +29,8 @@ export const qk = {
   parserContext: ['parser-context'] as const,
   months: ['month'] as const,
   month: (m: MonthKey) => ['month', m] as const,
+  metricsAll: ['metrics'] as const,
+  metrics: (m: MonthKey) => ['metrics', m] as const,
   stories: ['stories'] as const,
   recurrences: ['recurrences'] as const,
   tokens: ['tokens'] as const,
@@ -40,6 +42,7 @@ function invalidateMoney(qc: QueryClient) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: qk.months }),
     qc.invalidateQueries({ queryKey: qk.stories }),
+    qc.invalidateQueries({ queryKey: ['metrics'] }),
   ])
 }
 
@@ -321,37 +324,30 @@ export function useDeleteInstallmentPlan() {
   return useMutation({ mutationFn: (id: string) => api.deleteInstallmentPlan(id), onSettled: () => invalidateMoney(qc) })
 }
 
-/**
- * Paga a fatura (marca as compras como pagas). Antes, guarda quais compras
- * dela estavam pendentes, para o Desfazer devolver só essas a 'pending'.
- * As compras de uma fatura caem nos meses M-2 a M do vencimento.
- */
+/** Paga a fatura (total, ou `amountCents` para pagar parte e levar o saldo para a seguinte). */
 export function usePayStatement() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ paymentMethodId, month }: { paymentMethodId: string; month: MonthKey }) => {
-      const months = [-2, -1, 0].map((n) => addMonthsToKey(month, n))
-      const views = await Promise.all(months.map((m) => qc.fetchQuery({ queryKey: qk.month(m), queryFn: () => api.getMonth(m) })))
-      const pendingIds = views
-        .flatMap((v) => v.transactions)
-        .filter((t) => !t.projected && t.paymentMethodId === paymentMethodId && t.statementMonth === month && t.status === 'pending')
-        .map((t) => t.id)
-      const statement = await api.payStatement(paymentMethodId, month)
-      return { statement, pendingIds }
-    },
-    onSettled: () => invalidateMoney(qc),
+    mutationFn: ({ paymentMethodId, month, amountCents }: { paymentMethodId: string; month: MonthKey; amountCents?: number }) =>
+      api.payStatement(paymentMethodId, month, amountCents ? { amountCents } : undefined),
+    onSettled: () => Promise.all([invalidateMoney(qc), qc.invalidateQueries({ queryKey: qk.metricsAll })]),
   })
 }
 
-/** Desfaz o pagamento de fatura: volta a 'pending' as compras que estavam pendentes. */
-export function useUndoPayStatement() {
+/** Desfaz o pagamento de fatura (POST .../unpay): volta as compras e apaga o saldo criado. */
+export function useUnpayStatement() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.updateTransaction(id, { status: 'pending' }))),
-    onSettled: () => invalidateMoney(qc),
+    mutationFn: ({ paymentMethodId, month }: { paymentMethodId: string; month: MonthKey }) => api.unpayStatement(paymentMethodId, month),
+    onSettled: () => Promise.all([invalidateMoney(qc), qc.invalidateQueries({ queryKey: qk.metricsAll })]),
   })
+}
+
+export function useMetrics(month: MonthKey) {
+  const api = useApi()
+  return useQuery({ queryKey: qk.metrics(month), queryFn: () => api.getMetrics(month) })
 }
 
 // Recorrências ------------------------------------------------------------

@@ -124,6 +124,8 @@ export const transactions = pgTable(
     skipped: boolean('skipped').notNull().default(false),
     /** Mês de vencimento da fatura ('YYYY-MM'); só compras no crédito. */
     statementMonth: monthKey('statement_month'),
+    /** Saldo de fatura paga em parte: já contou na competência, não entra em "livres". */
+    carryover: boolean('carryover').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -145,15 +147,28 @@ export const settings = pgTable(
     id: integer('id').primaryKey().default(1),
     defaultPaymentMethodId: uuid('default_payment_method_id').references(() => paymentMethods.id, { onDelete: 'set null' }),
     defaultCreditCardId: uuid('default_credit_card_id').references(() => paymentMethods.id, { onDelete: 'set null' }),
-    theme: text('theme', { enum: ['leite', 'musgo', 'neon86', 'system'] }).notNull().default('leite'),
+    theme: text('theme', { enum: ['leite', 'pimenta', 'neon86', 'system'] }).notNull().default('leite'),
     reminderEnabled: boolean('reminder_enabled').notNull().default(false),
     reminderTime: text('reminder_time').notNull().default('20:00'),
   },
   (t) => [
     check('settings_single_row', sql`${t.id} = 1`),
-    check('settings_theme', sql`${t.theme} in ('leite','musgo','neon86','system')`),
+    check('settings_theme', sql`${t.theme} in ('leite','pimenta','neon86','system')`),
     check('settings_reminder_time', sql`${t.reminderTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   ],
+)
+
+/** Pagamento de uma fatura (cartão + mês de vencimento). Parcial cria o saldo na fatura seguinte. */
+export const statementPayments = pgTable(
+  'statement_payments',
+  {
+    paymentMethodId: uuid('payment_method_id').notNull().references(() => paymentMethods.id, { onDelete: 'cascade' }),
+    month: monthKey('month').notNull(),
+    paidAt: ts('paid_at').notNull(),
+    paidCents: integer('paid_cents').notNull(),
+    carryoverTransactionId: uuid('carryover_transaction_id').references(() => transactions.id, { onDelete: 'set null' }),
+  },
+  (t) => [primaryKey({ columns: [t.paymentMethodId, t.month] }), check('statement_payments_paid_nonneg', sql`${t.paidCents} >= 0`)],
 )
 
 export const parserMemory = pgTable(

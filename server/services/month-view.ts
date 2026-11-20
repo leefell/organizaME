@@ -3,7 +3,7 @@ import { addMonthsToKey, clampDay, monthKeyOf, parseISODate } from '../../shared
 import { computeMonthTotals } from '../../shared/month.ts'
 import { statementFor } from '../../shared/statement.ts'
 import type { ISODate, MonthKey, MonthView, PaymentMethod, Recurrence, Statement, Transaction } from '../../shared/types.ts'
-import { categories, paymentMethods, recurrences, transactions } from '../db/schema.ts'
+import { categories, paymentMethods, recurrences, statementPayments, transactions } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
 import { selectTransactions, toCategory, toPaymentMethod, toRecurrence, toTransaction } from './mappers.ts'
 import { statementMonthFor } from './transactions.ts'
@@ -101,9 +101,10 @@ export function statementDates(month: MonthKey, closingDay: number, dueDay: numb
 
 /** Faturas que vencem em `month`, por cartão: open até o fechamento, closed depois, paid com tudo pago. */
 export async function statementsFor(db: Db, month: MonthKey, today: ISODate, extra: Transaction[] = []): Promise<Statement[]> {
-  const [pms, rows] = await Promise.all([
+  const [pms, rows, payments] = await Promise.all([
     db.select().from(paymentMethods).where(eq(paymentMethods.kind, 'credit')),
     selectTransactions(db).where(and(eq(transactions.statementMonth, month), eq(transactions.skipped, false))),
+    db.select().from(statementPayments).where(eq(statementPayments.month, month)),
   ])
   const txs = [...rows.map(toTransaction), ...extra.filter((t) => t.statementMonth === month)]
   return pms.flatMap((pm) => {
@@ -111,7 +112,17 @@ export async function statementsFor(db: Db, month: MonthKey, today: ISODate, ext
     if (items.length === 0 || pm.closingDay === null || pm.dueDay === null) return []
     const { closingDate, dueDate } = statementDates(month, pm.closingDay, pm.dueDay)
     const status: Statement['status'] = items.every((t) => t.status === 'paid') ? 'paid' : today <= closingDate ? 'open' : 'closed'
-    return [{ paymentMethodId: pm.id, month, closingDate, dueDate, totalCents: items.reduce((s, t) => s + t.amountCents, 0), status }]
+    const payment = payments.find((p) => p.paymentMethodId === pm.id)
+    return [{
+      paymentMethodId: pm.id,
+      month,
+      closingDate,
+      dueDate,
+      totalCents: items.reduce((s, t) => s + t.amountCents, 0),
+      status,
+      paidAt: payment ? payment.paidAt.toISOString() : null,
+      paidCents: payment ? payment.paidCents : null,
+    }]
   })
 }
 

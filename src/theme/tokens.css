@@ -1,31 +1,31 @@
 /*
  * Tokens visuais do organizaME. Fonte: docs/design/tokens.md.
- * Cada tema é um bloco de custom properties sob [data-theme]. Sem data-theme
- * (antes do JS rodar), segue o sistema entre Leite e Musgo.
- * Adicionar um tema = adicionar um bloco aqui e uma entrada em themes.ts
+ * Cada tema é um bloco de custom properties sob [data-theme], com a paleta
+ * das histórias repetida em cada um (miniaturas de tema não herdam a do pai).
+ * Sem data-theme (antes do JS rodar), segue o sistema entre Leite e Pimenta.
+ * Adicionar um tema = um bloco aqui e uma entrada em themes.ts
  * (tokens.test.ts confere a paridade e o contraste).
  */
 
 :root,
 [data-theme='leite'] {
   color-scheme: light;
-  --bg: #FBEEE4;
-  --surface: #FFF8F2;
-  --surface-2: #F4E1D3;
-  --ink: #23301A;
-  --ink-soft: #5E6650;
-  --line: #E8D3C3;
+  --bg: #FAF8F5;
+  --surface: #FFFFFF;
+  --surface-2: #F0ECE6;
+  --ink: #1A1A1A;
+  --ink-soft: #5C5853;
+  --line: #E7E2DA;
   --accent: #C8431F;
-  --on-accent: #FFF8F2;
+  --on-accent: #FFFFFF;
   --accent-ink: #A8381A;
-  --shadow: rgba(35,48,26,.25);
-}
+  /* Despesa: no Leite o sinal e o peso carregam o sentido, sem vermelho. */
+  --expense: var(--ink);
+  --shadow: rgba(26,26,26,.18);
+  /* Gráficos: par validado (dataviz) para entrou/saiu. */
+  --chart-in: #2E7D4F;
+  --chart-out: #C8431F;
 
-/* Paleta terrosa das histórias, comum a Leite e Musgo (repetida em cada
-   [data-theme] para que miniaturas de tema não herdem a paleta do pai). */
-:root,
-[data-theme='leite'],
-[data-theme='musgo'] {
   --story-0: #C8431F;
   --on-story-0: #FFF6EC;
   --story-1: #F2A541;
@@ -37,7 +37,6 @@
   --story-4: #4A4E9C;
   --on-story-4: #FFF6EC;
 
-  /* Fundo da história: cor lisa nos temas terrosos. */
   --story-fill-0: var(--story-0);
   --story-fill-1: var(--story-1);
   --story-fill-2: var(--story-2);
@@ -46,34 +45,78 @@
   --ring-glow: none;
 }
 
+/* Pimenta: escuro padrão. Preto de verdade, verde-pimenta de destaque,
+   vermelho-pimenta para despesas e alertas. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #172012;
-    --surface: #1F2A18;
-    --surface-2: #2A3722;
-    --ink: #F6EBDD;
-    --ink-soft: #B5BBA4;
-    --line: #34422B;
-    --accent: #F2A541;
-    --on-accent: #23301A;
-    --accent-ink: #F2A541;
-    --shadow: rgba(0,0,0,.5);
+    --bg: #000000;
+    --surface: #111111;
+    --surface-2: #1C1C1C;
+    --ink: #F4F1EA;
+    --ink-soft: #A8A39A;
+    --line: #262626;
+    --accent: #4ADE80;
+    --on-accent: #000000;
+    --accent-ink: #4ADE80;
+    --expense: #FF5C52;
+    --shadow: rgba(0,0,0,.8);
+    --chart-in: #25B06A;
+    --chart-out: #E8463C;
+
+    --story-0: #E5383B;
+    --on-story-0: #000000;
+    --story-1: #4ADE80;
+    --on-story-1: #000000;
+    --story-2: #FF8A1F;
+    --on-story-2: #000000;
+    --story-3: #FFD23F;
+    --on-story-3: #000000;
+    --story-4: #9D1F3A;
+    --on-story-4: #FFF4EC;
+
+    --story-fill-0: var(--story-0);
+    --story-fill-1: var(--story-1);
+    --story-fill-2: var(--story-2);
+    --story-fill-3: var(--story-3);
+    --story-fill-4: var(--story-4);
+    --ring-glow: none;
   }
 }
 
-[data-theme='musgo'] {
+[data-theme='pimenta'] {
   color-scheme: dark;
-  --bg: #172012;
-  --surface: #1F2A18;
-  --surface-2: #2A3722;
-  --ink: #F6EBDD;
-  --ink-soft: #B5BBA4;
-  --line: #34422B;
-  --accent: #F2A541;
-  --on-accent: #23301A;
-  --accent-ink: #F2A541;
-  --shadow: rgba(0,0,0,.5);
+  --bg: #000000;
+  --surface: #111111;
+  --surface-2: #1C1C1C;
+  --ink: #F4F1EA;
+  --ink-soft: #A8A39A;
+  --line: #262626;
+  --accent: #4ADE80;
+  --on-accent: #000000;
+  --accent-ink: #4ADE80;
+  --expense: #FF5C52;
+  --shadow: rgba(0,0,0,.8);
+  --chart-in: #25B06A;
+  --chart-out: #E8463C;
+
+  --story-0: #E5383B;
+  --on-story-0: #000000;
+  --story-1: #4ADE80;
+  --on-story-1: #000000;
+  --story-2: #FF8A1F;
+  --on-story-2: #000000;
+  --story-3: #FFD23F;
+  --on-story-3: #000000;
+  --story-4: #9D1F3A;
+  --on-story-4: #FFF4EC;
+
+  --story-fill-0: var(--story-0);
+  --story-fill-1: var(--story-1);
+  --story-fill-2: var(--story-2);
+  --story-fill-3: var(--story-3);
+  --story-fill-4: var(--story-4);
+  --ring-glow: none;
 }
 
 [data-theme='neon86'] {
@@ -87,7 +130,10 @@
   --accent: #FF3EA5;
   --on-accent: #1A0B2E;
   --accent-ink: #FF3EA5;
+  --expense: var(--ink);
   --shadow: rgba(255,62,165,.25);
+  --chart-in: #1598B4;
+  --chart-out: #EE4A9E;
 
   --story-0: #FF3EA5;
   --on-story-0: #1A0B2E;
@@ -166,6 +212,9 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-ink: var(--accent-ink);
+  --color-expense: var(--expense);
+  --color-chart-in: var(--chart-in);
+  --color-chart-out: var(--chart-out);
   --color-transparent: transparent;
   --color-story-0: var(--story-0);
   --color-story-1: var(--story-1);

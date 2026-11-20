@@ -14,6 +14,7 @@ import type {
   Statement,
   Story,
   Transaction,
+  Metrics,
 } from './types.ts'
 
 // ---------------------------------------------------------------------------
@@ -34,7 +35,7 @@ export const idSchema = z.string().trim().min(1).max(64)
 export const kindSchema = z.enum(['income', 'expense'])
 export const payKindSchema = z.enum(['cash', 'pix', 'debit', 'credit'])
 export const statusSchema = z.enum(['paid', 'pending'])
-export const themeSchema = z.enum(['leite', 'musgo', 'neon86', 'system'])
+export const themeSchema = z.enum(['leite', 'pimenta', 'neon86', 'system'])
 export const dayOfMonthSchema = z.int().min(1).max(31)
 export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida (use #RRGGBB)')
 export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido (use HH:MM)')
@@ -86,6 +87,7 @@ export const transactionSchema = z.object({
   recurrenceMonth: monthKeySchema.nullable(),
   statementMonth: monthKeySchema.nullable(),
   projected: z.literal(true).optional(),
+  carryover: z.literal(true).optional(),
   createdAt: timestampSchema,
 })
 
@@ -109,6 +111,8 @@ export const statementSchema = z.object({
   dueDate: isoDateSchema,
   totalCents: centsNonNegativeSchema,
   status: z.enum(['open', 'closed', 'paid']),
+  paidAt: timestampSchema.nullable(),
+  paidCents: centsNonNegativeSchema.nullable(),
 })
 
 export const monthTotalsSchema = z.object({
@@ -196,6 +200,29 @@ export const storySchema = z.object({
     .nullable(),
   seen: z.boolean(),
 })
+
+const monthAmountsSchema = z.object({ month: monthKeySchema, totalCents: centsNonNegativeSchema })
+
+export const cardMetricsSchema = z.object({
+  paymentMethodId: idSchema,
+  currentStatement: statementSchema.nullable(),
+  upcoming: z.array(monthAmountsSchema),
+  remainingCents: centsNonNegativeSchema,
+  endsMonth: monthKeySchema.nullable(),
+})
+
+/** GET /metrics?month=YYYY-MM */
+export const metricsSchema = z.object({
+  pace: z.array(z.object({ day: z.int().min(1).max(31), currentCents: centsNonNegativeSchema, previousCents: centsNonNegativeSchema.nullable() })),
+  byCategory: monthTotalsSchema.shape.byCategory,
+  history: z.array(z.object({ month: monthKeySchema, incomeCents: centsNonNegativeSchema, expenseCents: centsNonNegativeSchema, freeCents: z.int() })),
+  daily: z.array(z.object({ date: isoDateSchema, expenseCents: centsNonNegativeSchema })),
+  cards: z.array(cardMetricsSchema),
+})
+export const metricsQuerySchema = z.object({ month: monthKeySchema })
+
+/** POST /statements/:pm/:month/pay. Sem valor (ou valor ≥ total) paga tudo; menor cria o saldo na fatura seguinte. */
+export const statementPayBodySchema = z.strictObject({ amountCents: centsSchema.optional() })
 
 export const errorSchema = z.object({ error: z.string(), details: z.unknown().optional() })
 
@@ -479,6 +506,7 @@ export type TokenCreated = z.infer<typeof tokenCreatedSchema>
 export type ApiToken = z.infer<typeof apiTokenSchema>
 export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBodySchema>
 export type ApiError = z.infer<typeof errorSchema>
+export type StatementPayBody = z.infer<typeof statementPayBodySchema>
 export type Passkey = z.infer<typeof passkeySchema>
 export type Session = z.infer<typeof sessionSchema>
 export type DeleteResult = z.infer<typeof deleteResultSchema>
@@ -504,4 +532,5 @@ export type SchemaContractChecks = [
   Assert<Equals<z.infer<typeof entryOverridesSchema>, EntryOverrides>>,
   Assert<Equals<z.infer<typeof entryResultSchema>, EntryResult>>,
   Assert<Equals<z.infer<typeof storySchema>, Story>>,
+  Assert<Equals<z.infer<typeof metricsSchema>, Metrics>>,
 ]

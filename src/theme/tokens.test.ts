@@ -40,6 +40,8 @@ describe('contraste WCAG AA (≥ 4.5) em cada tema', () => {
         expect(contrast(t['accent-ink'], bg)).toBeGreaterThanOrEqual(4.5)
       }
       expect(contrast(t['on-accent'], t.accent)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t.expense, t.bg)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t.expense, t.surface)).toBeGreaterThanOrEqual(4.5)
     })
     it(`${name}: texto de cada história sobre a sua cor`, () => {
       t.stories.forEach((s) => expect(contrast(s.ink, s.bg), s.bg).toBeGreaterThanOrEqual(4.5))

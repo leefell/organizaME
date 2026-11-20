@@ -38,7 +38,7 @@ export function TransactionRow({
         // Mesmo layoutId da ficha de valor do campo: o valor voa até aqui.
         layoutId={t.clientId ? `amount-${t.clientId}` : undefined}
         transition={{ layout: bouncy }}
-        className={`shrink-0 tabular-nums whitespace-nowrap ${soft ? 'text-ink-soft' : t.kind === 'income' ? 'font-semibold text-accent-ink' : ''}`}
+        className={`shrink-0 tabular-nums whitespace-nowrap ${soft ? 'text-ink-soft' : t.kind === 'income' ? 'font-semibold text-accent-ink' : 'text-expense'}`}
       >
         <span aria-hidden="true">
           {sign}

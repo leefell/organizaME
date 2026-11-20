@@ -4,7 +4,7 @@ import { Chip } from '@/components/Chip.tsx'
 import { formatBRL } from '@/lib/format.ts'
 import { useSpring } from '@/motion/springs.ts'
 import { firstInstallmentCents, totalCents, type EffectiveEntry } from './entry.ts'
-import { categoryName, dateLabel, methodName } from './labels.ts'
+import { categoryName, dateLabel, lastInstallmentLabel, methodName } from './labels.ts'
 
 export type SheetField = 'amount' | 'category' | 'date' | 'method' | 'installments' | 'kind'
 
@@ -57,9 +57,9 @@ export function PreviewChips({ entry, clientId, today, categories, methods, onEd
           {inst && entry.amountCents !== null && (
             <motion.div key="inst" {...item}>
               <Chip onClick={() => onEdit('installments')} aria-label={`Parcelas ${inst.count} vezes, editar`}>
-                {inst.mode === 'total'
-                  ? `${inst.count}x de ${formatBRL(firstInstallmentCents(entry.amountCents, inst))}`
-                  : `${inst.count}x · total ${formatBRL(totalCents(entry.amountCents, inst))}`}
+                {`${inst.count}x de ${formatBRL(firstInstallmentCents(entry.amountCents, inst))}`}
+                {inst.mode === 'each' ? ` · total ${formatBRL(totalCents(entry.amountCents, inst))}` : ''}
+                {` · última em ${lastInstallmentLabel(entry.date, inst.count)}`}
               </Chip>
             </motion.div>
           )}

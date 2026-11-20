@@ -1,13 +1,9 @@
-import { useCallback, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { monthName, weekdayOf } from '@shared/dates.ts'
-import type { Category, MonthView, PaymentMethod, Statement, Transaction } from '@shared/types.ts'
-import { usePayStatement, useUndoPayStatement } from '@/api/queries.ts'
-import { Button } from '@/components/Button.tsx'
+import { weekdayOf } from '@shared/dates.ts'
+import type { Category, MonthView, Transaction } from '@shared/types.ts'
 import { NumberDisplay } from '@/components/NumberDisplay.tsx'
 import { TransactionRow } from '@/components/TransactionRow.tsx'
 import { dateLabel } from '@/features/composer/labels.ts'
-import { FeedbackToast, type Feedback } from '@/features/today/FeedbackToast.tsx'
 import { formatBRL } from '@/lib/format.ts'
 
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -63,109 +59,6 @@ export function DayList({
         )
       })}
     </div>
-  )
-}
-
-export function CategoryBudgets({ view, categories }: { view: MonthView; categories: Category[] }) {
-  const rows = view.totals.byCategory
-  if (rows.length === 0) return null
-  return (
-    <section aria-labelledby="mes-categorias">
-      <SectionTitle id="mes-categorias">Categorias</SectionTitle>
-      <ul className="mt-3">
-        {rows.map((r) => {
-          const name = categories.find((c) => c.id === r.categoryId)?.name ?? 'Sem categoria'
-          const ratio = r.budgetCents ? r.spentCents / r.budgetCents : null
-          const over = r.budgetCents !== null && r.spentCents > r.budgetCents
-          return (
-            <li key={r.categoryId ?? 'none'} className="border-b border-line py-3">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="text-body">{name}</span>
-                <span className="text-body tabular-nums">
-                  {brl(r.spentCents)}
-                  {r.budgetCents !== null && <span className="text-ink-soft"> de {brl(r.budgetCents)}</span>}
-                </span>
-              </div>
-              {ratio !== null && (
-                <>
-                  <div
-                    className="mt-2 h-1 overflow-hidden rounded-pill bg-line"
-                    role="meter"
-                    aria-label={`Meta de ${name}`}
-                    aria-valuemin={0}
-                    aria-valuemax={r.budgetCents!}
-                    aria-valuenow={r.spentCents}
-                  >
-                    <div className="h-full rounded-pill bg-accent" style={{ width: `${Math.min(1, ratio) * 100}%` }} />
-                  </div>
-                  {over && <p className="mt-1 text-caption text-accent-ink">passou {brl(r.spentCents - r.budgetCents!)} da meta</p>}
-                </>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-}
-
-function statusLabel(s: Statement) {
-  if (s.status === 'paid') return 'paga'
-  if (s.status === 'closed') return `fechada · vence ${ddmm(s.dueDate)}`
-  return `aberta · fecha ${ddmm(s.closingDate)} · vence ${ddmm(s.dueDate)}`
-}
-
-export function Statements({ view, methods }: { view: MonthView; methods: PaymentMethod[] }) {
-  const pay = usePayStatement()
-  const undo = useUndoPayStatement()
-  // Pagar não pede confirmação: o Desfazer fica 5 s, como no lançamento.
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
-  const closeFeedback = useCallback(() => setFeedback(null), [])
-  if (view.statements.length === 0) return null
-
-  function payNow(s: Statement) {
-    pay.mutate(
-      { paymentMethodId: s.paymentMethodId, month: s.month },
-      {
-        onSuccess: ({ pendingIds }) =>
-          setFeedback({
-            id: `${s.paymentMethodId}:${s.month}:${Date.now()}`,
-            message: `Fatura de ${monthName(s.month)} paga`,
-            onUndo: () => undo.mutate(pendingIds),
-          }),
-      },
-    )
-  }
-
-  return (
-    <section aria-labelledby="mes-faturas">
-      <SectionTitle id="mes-faturas">Faturas</SectionTitle>
-      <ul className="mt-3">
-        {view.statements.map((s) => {
-          const card = methods.find((m) => m.id === s.paymentMethodId)?.name ?? 'Cartão'
-          const busy = pay.isPending && pay.variables?.paymentMethodId === s.paymentMethodId
-          return (
-            <li key={s.paymentMethodId} className="border-b border-line py-3">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="text-body">
-                  Fatura de {monthName(s.month)} · {card}
-                </span>
-                <NumberDisplay cents={s.totalCents} />
-              </div>
-              <div className="mt-1 flex items-center justify-between gap-4">
-                <span className="text-caption text-ink-soft">{statusLabel(s)}</span>
-                {s.status !== 'paid' && (
-                  <Button variant="quiet" disabled={busy} onClick={() => payNow(s)}>
-                    {busy ? 'Pagando…' : 'Pagar fatura'}
-                  </Button>
-                )}
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-      <FeedbackToast feedback={feedback} onDone={closeFeedback} />
-    </section>
   )
 }
 

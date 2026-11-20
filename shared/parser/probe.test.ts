@@ -62,11 +62,17 @@ const rows: Row[] = [
   ['gasolina 200 dinheiro', 20000, 'expense', T, 'Gasolina', null, 'none', 'dinheiro', null],
   ['pao de queijo 9', 900, 'expense', T, 'Pao de queijo', 'mercado', 'low', 'pix', null],
   ['2 pães 9', 900, 'expense', T, '2 pães', null, 'none', 'pix', null],
+  // Rodada 2: parcelas por extenso
+  ['iphone 17 R$ 5.800 parcelado em 12 vezes', 580000, 'expense', T, 'Iphone 17', null, 'none', 'nubank', { count: 12, mode: 'total' }],
+  ['tv 3000 parcelado 10x', 300000, 'expense', T, 'Tv', null, 'none', 'nubank', { count: 10, mode: 'total' }],
+  ['sofá 2400 em 6 parcelas', 240000, 'expense', T, 'Sofá', null, 'none', 'nubank', { count: 6, mode: 'total' }],
+  ['geladeira 3600 12 parcelas', 360000, 'expense', T, 'Geladeira', null, 'none', 'nubank', { count: 12, mode: 'total' }],
+  ['notebook 4000 10x sem juros', 400000, 'expense', T, 'Notebook', null, 'none', 'nubank', { count: 10, mode: 'total' }],
 ]
 
 describe('parseEntry: sondagem do Peneira (42 frases)', () => {
-  it('tem as 42 frases', () => {
-    expect(rows).toHaveLength(42)
+  it('tem as 42 frases + 5 da rodada 2', () => {
+    expect(rows).toHaveLength(47)
   })
 
   it.each(rows)('%s', (text, amountCents, kind, date, title, categoryId, confidence, paymentMethodId, installments) => {

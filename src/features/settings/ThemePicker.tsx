@@ -54,7 +54,7 @@ export function ThemePicker() {
                 {t === 'system' ? (
                   <>
                     <Preview theme="leite" />
-                    <Preview theme="musgo" />
+                    <Preview theme="pimenta" />
                   </>
                 ) : (
                   <Preview theme={t} />

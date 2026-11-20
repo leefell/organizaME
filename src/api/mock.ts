@@ -1,5 +1,6 @@
-import { APP_TZ, addDays, addMonthsToKey, clampDay, monthKeyOf, parseISODate, todayIn } from '@shared/dates.ts'
+import { APP_TZ, addDays, addMonthsToKey, clampDay, monthKeyOf, monthName, parseISODate, todayIn } from '@shared/dates.ts'
 import { splitInstallments } from '@shared/installments.ts'
+import { computeMetrics } from '@shared/metrics.ts'
 import { computeMonthTotals } from '@shared/month.ts'
 import { learn, parseEntry } from '@shared/parser/index.ts'
 import {
@@ -23,6 +24,7 @@ import { buildStories } from '@shared/stories.ts'
 import type {
   EntryResult,
   ISODate,
+  Metrics,
   MonthKey,
   MonthView,
   PaymentMethod,
@@ -66,6 +68,7 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
   let authenticated = opts.authenticated ?? true
   let seq = 0
   const entryResults = new Map<string, EntryResult>()
+  const payments = new Map<string, { paidAt: string; paidCents: number; wasPending: string[]; carryoverId: string | null }>()
   const tokens: (ApiToken & { token: string })[] = []
   const passkeys: Passkey[] = []
   const sessions: Session[] = [
@@ -174,7 +177,32 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
       : today() > dates.closingDate
         ? 'closed'
         : 'open'
-    return { paymentMethodId: card.id, month, closingDate: dates.closingDate, dueDate: dates.dueDate, totalCents, status }
+    const payment = payments.get(`${card.id}:${month}`)
+    return {
+      paymentMethodId: card.id,
+      month,
+      closingDate: dates.closingDate,
+      dueDate: dates.dueDate,
+      totalCents,
+      status,
+      paidAt: status === 'paid' ? (payment?.paidAt ?? null) : null,
+      paidCents: status === 'paid' ? (payment?.paidCents ?? null) : null,
+    }
+  }
+
+  // Métricas (A9): mesmo cálculo puro do servidor (shared/metrics.ts).
+  function metrics(month: MonthKey): Metrics {
+    const months = [-5, -4, -3, -2, -1, 0].map((n) => addMonthsToKey(month, n))
+    const views = months.map((m) => monthView(m))
+    return computeMetrics({
+      month,
+      today: today(),
+      view: views[5]!,
+      prevView: views[4]!,
+      history: views.map((v) => ({ month: v.month, totals: v.totals })),
+      cards: db.paymentMethods.filter((c) => c.kind === 'credit'),
+      creditPending: db.transactions.filter((t) => t.status === 'pending' && t.statementMonth !== null),
+    })
   }
 
   function monthView(month: MonthKey): MonthView {
@@ -517,18 +545,62 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
       }),
 
     getMonth: (month) => run(() => monthView(month)),
-    payStatement: (paymentMethodId, month) =>
+    payStatement: (paymentMethodId, month, body) =>
       run(() => {
         const card = pm(paymentMethodId)
         if (!card) throw notFound()
         materialize()
-        for (const t of db.transactions) {
-          if (t.paymentMethodId === paymentMethodId && t.statementMonth === month) t.status = 'paid'
+        const before = statementOf(card, month, db.transactions)
+        if (!before) throw notFound()
+        const key = `${paymentMethodId}:${month}`
+        const txs = db.transactions.filter((t) => t.paymentMethodId === paymentMethodId && t.statementMonth === month)
+        const wasPending = txs.filter((t) => t.status === 'pending').map((t) => t.id)
+        for (const t of txs) t.status = 'paid'
+        const paidCents = body?.amountCents && body.amountCents < before.totalCents ? body.amountCents : before.totalCents
+        let carryoverId: string | null = null
+        if (paidCents < before.totalCents) {
+          // Pagamento parcial: o resto vira saldo na fatura seguinte (já contou na competência).
+          carryoverId = newId('tx')
+          db.transactions.push({
+            id: carryoverId,
+            clientId: null,
+            title: `Saldo da fatura de ${monthName(month)}`,
+            amountCents: before.totalCents - paidCents,
+            kind: 'expense',
+            date: before.dueDate,
+            categoryId: null,
+            paymentMethodId,
+            status: 'pending',
+            note: null,
+            installmentPlanId: null,
+            installmentNumber: null,
+            installmentCount: null,
+            recurrenceId: null,
+            recurrenceMonth: null,
+            statementMonth: addMonthsToKey(month, 1),
+            carryover: true,
+            createdAt: new Date(now()).toISOString(),
+          })
+        }
+        payments.set(key, { paidAt: new Date(now()).toISOString(), paidCents, wasPending, carryoverId })
+        return statementOf(card, month, db.transactions)!
+      }),
+    unpayStatement: (paymentMethodId, month) =>
+      run(() => {
+        const card = pm(paymentMethodId)
+        if (!card) throw notFound()
+        const key = `${paymentMethodId}:${month}`
+        const payment = payments.get(key)
+        if (payment) {
+          for (const t of db.transactions) if (payment.wasPending.includes(t.id)) t.status = 'pending'
+          if (payment.carryoverId) db.transactions = db.transactions.filter((t) => t.id !== payment.carryoverId)
+          payments.delete(key)
         }
         const s = statementOf(card, month, db.transactions)
         if (!s) throw notFound()
         return s
       }),
+    getMetrics: (month) => run(() => metrics(month)),
 
     getStories: () => run((): Story[] => stories()),
     markStorySeen: (key) =>

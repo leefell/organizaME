@@ -88,7 +88,7 @@ describe('buildStories', () => {
   })
 
   it('fatura que fecha em 3 dias', () => {
-    const st: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-22', dueDate: '2026-12-05', totalCents: 143000, status: 'open' }
+    const st: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-22', dueDate: '2026-12-05', totalCents: 143000, status: 'open', paidAt: null, paidCents: null }
     const [s] = buildStories(input({ view: view('2026-11', [], [st]) }))
     expect(s).toMatchObject({
       key: 'statement:2026-11-19:nubank:2026-12',
@@ -100,20 +100,20 @@ describe('buildStories', () => {
   })
 
   it('fatura aberta com total 0 não gera história, nem perto do fechamento', () => {
-    const empty: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-20', dueDate: '2026-12-05', totalCents: 0, status: 'open' }
+    const empty: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-20', dueDate: '2026-12-05', totalCents: 0, status: 'open', paidAt: null, paidCents: null }
     expect(buildStories(input({ view: view('2026-11', [], [empty]) }))).toEqual([])
   })
 
   it('fatura aberta longe do fechamento mostra o total atual; fatura paga não aparece', () => {
-    const open: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-28', dueDate: '2026-12-05', totalCents: 50000, status: 'open' }
-    const paid: Statement = { paymentMethodId: 'nubank', month: '2026-11', closingDate: '2026-10-28', dueDate: '2026-11-05', totalCents: 90000, status: 'paid' }
+    const open: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-28', dueDate: '2026-12-05', totalCents: 50000, status: 'open', paidAt: null, paidCents: null }
+    const paid: Statement = { paymentMethodId: 'nubank', month: '2026-11', closingDate: '2026-10-28', dueDate: '2026-11-05', totalCents: 90000, status: 'paid', paidAt: null, paidCents: null }
     const stories = buildStories(input({ view: view('2026-11', [], [open, paid]) }))
     expect(stories).toHaveLength(1)
     expect(stories[0]).toMatchObject({ headline: 'Fatura de dezembro do Nubank: R$ 500,00', detail: 'Fecha em 28/11' })
   })
 
   it('fatura fechada e não paga que vence em até 3 dias', () => {
-    const closed: Statement = { paymentMethodId: 'nubank', month: '2026-11', closingDate: '2026-10-28', dueDate: '2026-11-20', totalCents: 90000, status: 'closed' }
+    const closed: Statement = { paymentMethodId: 'nubank', month: '2026-11', closingDate: '2026-10-28', dueDate: '2026-11-20', totalCents: 90000, status: 'closed', paidAt: null, paidCents: null }
     const [s] = buildStories(input({ view: view('2026-11', [], [closed]) }))
     expect(s).toMatchObject({
       kind: 'statement',
@@ -185,7 +185,7 @@ describe('buildStories', () => {
 
   it('no máximo 5, na ordem de prioridade, com cor rotativa', () => {
     const pend = [1, 2, 3].map((i) => tx({ title: `Conta ${i}`, amountCents: 1000, date: '2026-11-20', status: 'pending' }))
-    const st: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-21', dueDate: '2026-12-05', totalCents: 1000, status: 'open' }
+    const st: Statement = { paymentMethodId: 'nubank', month: '2026-12', closingDate: '2026-11-21', dueDate: '2026-12-05', totalCents: 1000, status: 'open', paidAt: null, paidCents: null }
     const y = [tx({ amountCents: 2000, date: '2026-11-18' })]
     const stories = buildStories(input({ view: view('2026-11', [...pend, tx({ amountCents: 5, date: '2026-11-02', categoryId: null })], [st]), yesterdayTxs: y, streakDays: 4 }))
     expect(stories).toHaveLength(5)

@@ -222,7 +222,7 @@ function streakStories({ today, streakDays }: StoriesInput): Draft[] {
 
 /** 8. Lançamentos sem categoria do mês, com escolha rápida de categoria. */
 function reviewStories({ today, view }: StoriesInput): Draft[] {
-  const items = view.transactions.filter((t) => isReal(t) && t.categoryId === null && monthKeyOf(t.date) === view.month)
+  const items = view.transactions.filter((t) => isReal(t) && t.categoryId === null && !t.carryover && monthKeyOf(t.date) === view.month)
   if (items.length === 0) return []
   const n = items.length
   return [{

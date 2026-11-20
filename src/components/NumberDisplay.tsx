@@ -29,7 +29,7 @@ export interface NumberDisplayProps {
 export function NumberDisplay({ cents, kind, soft, size = 'body', hideZeroCents, className = '' }: NumberDisplayProps) {
   const text = formatBRL(Math.abs(cents), { hideZeroCents })
   const sign = kind === 'income' ? '+' : kind === 'expense' ? '−' : cents < 0 ? '−' : ''
-  const tone = soft ? 'text-ink-soft' : kind === 'income' ? 'text-accent-ink font-semibold' : ''
+  const tone = soft ? 'text-ink-soft' : kind === 'income' ? 'text-accent-ink font-semibold' : kind === 'expense' ? 'text-expense' : ''
   const label = `${kind === 'income' ? 'mais ' : sign === '−' ? 'menos ' : ''}${text}`
   return (
     <span className={`tabular-nums whitespace-nowrap ${SIZES[size]} ${tone} ${className}`}>

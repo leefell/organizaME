@@ -1,12 +1,14 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { APP_TZ, todayIn } from '../../shared/dates.ts'
-import { idParamSchema, monthParamSchema, recurrenceCreateSchema, recurrenceUpdateSchema, statementPayParamSchema } from '../../shared/schemas.ts'
+import { idParamSchema, metricsQuerySchema, monthParamSchema, recurrenceCreateSchema, recurrenceUpdateSchema, statementPayBodySchema, statementPayParamSchema } from '../../shared/schemas.ts'
 import { requireSession } from '../auth/session.ts'
-import { recurrences, transactions } from '../db/schema.ts'
+import { recurrences } from '../db/schema.ts'
 import { fail, validate, type HonoEnv } from '../http.ts'
 import { isUuid, toRecurrence } from '../services/mappers.ts'
-import { getMonthView, statementsFor } from '../services/month-view.ts'
+import { getMonthView } from '../services/month-view.ts'
+import { getMetrics } from '../services/metrics.ts'
+import { payStatement, unpayStatement } from '../services/statements.ts'
 
 export const recurrenceRoutes = new Hono<HonoEnv>()
   .use(requireSession)
@@ -48,16 +50,22 @@ export const monthRoutes = new Hono<HonoEnv>()
 
 export const statementRoutes = new Hono<HonoEnv>()
   .use(requireSession)
-  .post('/:paymentMethodId/:month/pay', validate('param', statementPayParamSchema), async (c) => {
+  .post('/:paymentMethodId/:month/pay', validate('param', statementPayParamSchema), validate('json', statementPayBodySchema), async (c) => {
     const { db, now } = c.get('deps')
     const { paymentMethodId, month } = c.req.valid('param')
     if (!isUuid(paymentMethodId)) return fail(c, 404, 'not_found')
-    const paid = await db
-      .update(transactions)
-      .set({ status: 'paid' })
-      .where(and(eq(transactions.paymentMethodId, paymentMethodId), eq(transactions.statementMonth, month), eq(transactions.skipped, false)))
-      .returning({ id: transactions.id })
-    if (paid.length === 0) return fail(c, 404, 'not_found')
-    const statement = (await statementsFor(db, month, todayIn(APP_TZ, now()))).find((s) => s.paymentMethodId === paymentMethodId)
-    return c.json(statement)
+    return c.json(await payStatement(db, paymentMethodId, month, c.req.valid('json').amountCents, now()))
+  })
+  .post('/:paymentMethodId/:month/unpay', validate('param', statementPayParamSchema), async (c) => {
+    const { db, now } = c.get('deps')
+    const { paymentMethodId, month } = c.req.valid('param')
+    if (!isUuid(paymentMethodId)) return fail(c, 404, 'not_found')
+    return c.json(await unpayStatement(db, paymentMethodId, month, now()))
+  })
+
+export const metricRoutes = new Hono<HonoEnv>()
+  .use(requireSession)
+  .get('/', validate('query', metricsQuerySchema), async (c) => {
+    const { db, now } = c.get('deps')
+    return c.json(await getMetrics(db, c.req.valid('query').month, now()))
   })

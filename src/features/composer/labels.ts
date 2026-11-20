@@ -1,4 +1,4 @@
-import { diffDays } from '@shared/dates.ts'
+import { addMonthsClamped, diffDays, monthName } from '@shared/dates.ts'
 import type { Category, ISODate, PaymentMethod } from '@shared/types.ts'
 
 /** 'hoje', 'ontem', 'amanhã', 'anteontem' ou '16/11' (com ano se for outro). */
@@ -20,4 +20,10 @@ export function categoryName(categories: Category[] | undefined, id: string | nu
 export function methodName(methods: PaymentMethod[] | undefined, id: string | null): string | null {
   if (!id) return null
   return methods?.find((p) => p.id === id)?.name ?? null
+}
+
+/** Mês da última parcela, curto: 'nov/2027'. */
+export function lastInstallmentLabel(firstDate: ISODate, count: number): string {
+  const last = addMonthsClamped(firstDate, count - 1)
+  return `${monthName(last.slice(0, 7)).slice(0, 3)}/${last.slice(0, 4)}`
 }

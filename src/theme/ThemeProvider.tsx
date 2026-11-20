@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { THEME_STORAGE_KEY, ThemeContext } from './theme-context.ts'
-import { THEMES, isThemePreference, resolveTheme, type ThemeName, type ThemePreference } from './themes.ts'
+import { DEFAULT_THEME, THEMES, normalizeTheme, resolveTheme, type ThemeName, type ThemePreference } from './themes.ts'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function readStored(): ThemePreference {
   try {
+    // Sem escolha salva, o padrão é o Pimenta (o dono não gosta de tema claro).
     const v = localStorage.getItem(THEME_STORAGE_KEY)
-    return isThemePreference(v) ? v : 'system'
+    return v === null ? DEFAULT_THEME : normalizeTheme(v)
   } catch {
-    return 'system'
+    return DEFAULT_THEME
   }
 }
 
@@ -26,7 +27,7 @@ function getDark() {
 
 /**
  * index.html traz dois <meta name="theme-color">: um para o claro e um para o
- * escuro (media). Em "system" cada um volta à cor do seu tema (Leite/Musgo);
+ * escuro (media). Em "system" cada um volta à cor do seu tema (Leite/Pimenta);
  * com tema escolhido, os dois recebem o fundo desse tema, para a barra do
  * navegador acompanhar mesmo que o sistema esteja no modo oposto.
  */
@@ -34,7 +35,7 @@ function syncThemeColor(theme: ThemePreference, resolved: ThemeName) {
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
   metas.forEach((meta) => {
     const dark = (meta.getAttribute('media') ?? '').includes('dark')
-    meta.content = theme === 'system' ? THEMES[dark ? 'musgo' : 'leite'].bg : THEMES[resolved].bg
+    meta.content = theme === 'system' ? THEMES[dark ? 'pimenta' : 'leite'].bg : THEMES[resolved].bg
   })
 }
 

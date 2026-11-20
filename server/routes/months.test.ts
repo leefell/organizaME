@@ -70,7 +70,7 @@ describe('faturas', () => {
     await t.req('POST', '/api/entries', { cookie, body: { text: '100 lanche nubank', clientId: 'a' } })
     await t.req('POST', '/api/entries', { cookie, body: { text: '50 uber nubank', clientId: 'b' } })
     const statementOf = async (tt: typeof t) => ((await (await tt.req('GET', '/api/months/2026-12', { cookie })).json()) as MonthView).statements
-    expect(await statementOf(t)).toEqual([{ paymentMethodId: s.nubank.id, month: '2026-12', closingDate: '2026-11-28', dueDate: '2026-12-05', totalCents: 15000, status: 'open' }])
+    expect(await statementOf(t)).toEqual([{ paymentMethodId: s.nubank.id, month: '2026-12', closingDate: '2026-11-28', dueDate: '2026-12-05', totalCents: 15000, status: 'open', paidAt: null, paidCents: null }])
     const after = await testApp({ db: t.db, now: () => new Date('2026-11-29T15:00:00Z') })
     expect((await statementOf(after))[0]!.status).toBe('closed')
   })
@@ -86,5 +86,28 @@ describe('faturas', () => {
     expect(rows.every((r) => r.status === 'paid')).toBe(true)
     const second = await t.db.select().from(transactions).where(eq(transactions.id, e.transactions[1]!.id))
     expect(second[0]!.status).toBe('pending')
+  })
+})
+
+
+describe('pagamento de fatura (rodada 2)', () => {
+  it('parcial cria o saldo na fatura seguinte, que não entra nos totais; unpay reverte', async () => {
+    const { t, cookie, s, month } = await setup()
+    await t.req('POST', '/api/entries', { cookie, body: { text: '1000 lanche nubank', clientId: 'a' } })
+    const pay = await t.req('POST', `/api/statements/${s.nubank.id}/2026-12/pay`, { cookie, body: { amountCents: 60000 } })
+    expect(pay.status).toBe(200)
+    expect((await pay.json()) as Statement).toMatchObject({ status: 'paid', totalCents: 100000, paidCents: 60000, paidAt: expect.any(String) })
+
+    const jan = await month('2027-01')
+    expect(jan.statements[0]).toMatchObject({ month: '2027-01', totalCents: 40000, status: 'open' })
+    const carry = (await t.db.select().from(transactions).where(eq(transactions.carryover, true)))[0]!
+    expect(carry).toMatchObject({ title: 'Saldo da fatura de dezembro', amountCents: 40000, statementMonth: '2027-01', status: 'pending', categoryId: null })
+    const carryMonth = await month(carry.date.slice(0, 7))
+    expect(carryMonth.transactions.find((x) => x.id === carry.id)).toMatchObject({ carryover: true })
+    expect(carryMonth.totals.expenseCents).toBe(carryMonth.transactions.filter((x) => x.kind === 'expense' && !x.carryover).reduce((a, x) => a + x.amountCents, 0))
+
+    const unpay = await t.req('POST', `/api/statements/${s.nubank.id}/2026-12/unpay`, { cookie })
+    expect((await unpay.json()) as Statement).toMatchObject({ status: 'open', paidAt: null, paidCents: null })
+    expect(await t.db.select().from(transactions).where(eq(transactions.carryover, true))).toHaveLength(0)
   })
 })

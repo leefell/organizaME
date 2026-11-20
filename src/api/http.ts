@@ -84,7 +84,9 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
     deleteRecurrence: (x) => empty('DELETE', `/recurrences/${id(x)}`),
 
     getMonth: (m) => json('GET', `/months/${id(m)}`),
-    payStatement: (pm, m) => json('POST', `/statements/${id(pm)}/${id(m)}/pay`),
+    payStatement: (pm, m, b) => json('POST', `/statements/${id(pm)}/${id(m)}/pay`, b ?? {}),
+    unpayStatement: (pm, m) => json('POST', `/statements/${id(pm)}/${id(m)}/unpay`),
+    getMetrics: (m) => json('GET', `/metrics?month=${id(m)}`),
 
     getStories: () => json('GET', '/stories'),
     markStorySeen: (k) => empty('POST', `/stories/${id(k)}/seen`),

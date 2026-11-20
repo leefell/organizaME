@@ -312,3 +312,21 @@ Fixture: today `2026-11-19`; categorias `mercado` (keywords `mercado,supermercad
 ### Task R-final: e2e e visual
 - [ ] Playwright em 390×844 e 1440×900, nos três temas: configurar → entrar → lançar `32 almoço` → ver em Hoje → abrir história → ir ao mês → pagar fatura → sair. Screenshots para o Maestro.
 - [ ] Revisão de segurança do branch inteiro (auth, cookies, CSP, tokens, cron).
+
+---
+
+## Fase 5: rodada 2 (pedido do dono em 2026-11-20)
+
+### Task A9: Métricas, parcelas por extenso, pagamento de fatura (Alicerce)
+- [ ] `GET /api/metrics?month=YYYY-MM` → `{ pace: { day: number; currentCents: number; previousCents: number | null }[]; byCategory: MonthTotals['byCategory']; history: { month: MonthKey; incomeCents; expenseCents; freeCents }[] (6 meses até o mês pedido); daily: { date: ISODate; expenseCents }[]; cards: { paymentMethodId; currentStatement: Statement | null; upcoming: { month: MonthKey; totalCents }[]; remainingCents: number; endsMonth: MonthKey | null }[] }`. Tipos em `shared/types.ts` (`Metrics`), cálculo puro em `shared/metrics.ts` com teste; `pace` é o gasto acumulado por dia (competência), mês anterior até o mesmo dia clampado.
+- [ ] Leitor: `parcelado em N vezes`, `parcelado Nx`, `em N parcelas`, `N parcelas`, `Nx sem juros` → parcelas `total`. Teste: `iphone 17 R$ 5.800 parcelado em 12 vezes` → 580000, 12x total, título `Iphone 17`, cartão padrão. Inclua no teste de tabela.
+- [ ] Pagamento de fatura: `POST /statements/:pm/:month/pay` aceita `{ amountCents? }`. Sem valor ou valor ≥ total = paga tudo (como hoje) e grava `paid_at`. Valor menor: marca tudo como pago e cria na fatura seguinte uma transação `Saldo da fatura de <mês>` com a diferença (crédito, pending, sem categoria? use categoria null e kind expense, flag `carryover: true` para não contar em "livres" de novo — o gasto já contou na competência). `Statement` ganha `paidAt: string | null` e `paidCents: number | null`. Desfazer (`POST .../unpay`) reverte as duas coisas. Testes: pagamento parcial cria o saldo na fatura seguinte e o saldo não entra em `computeMonthTotals`; unpay reverte.
+- [ ] Remover tema `musgo` do enum de `Settings['theme']` e adicionar `pimenta` (migração troca musgo → pimenta).
+
+### Task F8: Temas, gráficos e prévia de parcelas (Brasa)
+- [ ] Carregue a skill `dataviz` antes de escrever qualquer gráfico.
+- [ ] Temas: remover Musgo; criar **Pimenta** (escuro padrão): fundo preto de verdade, verde-pimenta como destaque, vermelho-pimenta para despesas e alertas, paleta de histórias própria; `system` alterna Leite/Pimenta. Repaginar o Leite (menos marrom/oliva, mais limpo; prioridade baixa). Contraste AA testado. Atualize `docs/design/tokens.md`.
+- [ ] Mês abre com métricas antes da lista: (1) Ritmo do mês (linha acumulada vs mês passado); (2) gasto por categoria em barras com marca da meta, toque filtra a lista; (3) últimos 6 meses entrou/saiu/sobrou; (4) calendário do mês com intensidade por dia; (5) cartões: fatura atual com selo "Paga em DD/MM" quando paga, próximas faturas, "ainda deve R$ X, termina em mês/ano". SVG próprio ou lib leve; responsivo em 360 px; nada anima sozinho, só ao trocar de mês.
+- [ ] Pagar fatura: botão principal paga o total; "Pagar outro valor" abre campo de valor. Desfazer 5 s chama `unpay`.
+- [ ] Prévia do campo: com parcelas, mostrar `12x de R$ 483,34 · última em nov/2027`.
+- [ ] Mock atualizado para `metrics` e pagamento parcial.
