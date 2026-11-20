@@ -1,11 +1,13 @@
+import { useCallback, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { monthName, weekdayOf } from '@shared/dates.ts'
 import type { Category, MonthView, PaymentMethod, Statement, Transaction } from '@shared/types.ts'
-import { usePayStatement } from '@/api/queries.ts'
+import { usePayStatement, useUndoPayStatement } from '@/api/queries.ts'
 import { Button } from '@/components/Button.tsx'
 import { NumberDisplay } from '@/components/NumberDisplay.tsx'
 import { TransactionRow } from '@/components/TransactionRow.tsx'
 import { dateLabel } from '@/features/composer/labels.ts'
+import { FeedbackToast, type Feedback } from '@/features/today/FeedbackToast.tsx'
 import { formatBRL } from '@/lib/format.ts'
 
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
@@ -115,7 +117,26 @@ function statusLabel(s: Statement) {
 
 export function Statements({ view, methods }: { view: MonthView; methods: PaymentMethod[] }) {
   const pay = usePayStatement()
+  const undo = useUndoPayStatement()
+  // Pagar não pede confirmação: o Desfazer fica 5 s, como no lançamento.
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const closeFeedback = useCallback(() => setFeedback(null), [])
   if (view.statements.length === 0) return null
+
+  function payNow(s: Statement) {
+    pay.mutate(
+      { paymentMethodId: s.paymentMethodId, month: s.month },
+      {
+        onSuccess: ({ pendingIds }) =>
+          setFeedback({
+            id: `${s.paymentMethodId}:${s.month}:${Date.now()}`,
+            message: `Fatura de ${monthName(s.month)} paga`,
+            onUndo: () => undo.mutate(pendingIds),
+          }),
+      },
+    )
+  }
+
   return (
     <section aria-labelledby="mes-faturas">
       <SectionTitle id="mes-faturas">Faturas</SectionTitle>
@@ -134,11 +155,7 @@ export function Statements({ view, methods }: { view: MonthView; methods: Paymen
               <div className="mt-1 flex items-center justify-between gap-4">
                 <span className="text-caption text-ink-soft">{statusLabel(s)}</span>
                 {s.status !== 'paid' && (
-                  <Button
-                    variant="quiet"
-                    disabled={busy}
-                    onClick={() => pay.mutate({ paymentMethodId: s.paymentMethodId, month: s.month })}
-                  >
+                  <Button variant="quiet" disabled={busy} onClick={() => payNow(s)}>
                     {busy ? 'Pagando…' : 'Pagar fatura'}
                   </Button>
                 )}
@@ -147,6 +164,7 @@ export function Statements({ view, methods }: { view: MonthView; methods: Paymen
           )
         })}
       </ul>
+      <FeedbackToast feedback={feedback} onDone={closeFeedback} />
     </section>
   )
 }

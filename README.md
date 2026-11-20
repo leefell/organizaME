@@ -39,6 +39,7 @@ Primeiro acesso: abra `/configurar`, informe o `SETUP_TOKEN` e defina a senha. D
 | `SETUP_TOKEN` | token de uso único para definir a senha no primeiro acesso |
 | `CRON_SECRET` | segredo que o workflow do lembrete envia em `Authorization: Bearer` |
 | `RP_ID` | domínio do WebAuthn (ex.: `organizame.vercel.app`). Passkeys só funcionam nele; nos previews, use a senha |
+| `VITE_RP_ID` | mesmo valor de `RP_ID`, lido pelo front no build; fora desse domínio a interface esconde a passkey |
 | `ORIGIN` | origem pública (ex.: `https://organizame.vercel.app`); usada no WebAuthn e na checagem de Origin |
 | `VAPID_PUBLIC`, `VAPID_PRIVATE` | Web Push (`npx web-push generate-vapid-keys`) |
 
@@ -46,6 +47,6 @@ Primeiro acesso: abra `/configurar`, informe o `SETUP_TOKEN` e defina a senha. D
 
 1. Crie o projeto na Vercel ligado a este repositório. O `vercel.json` já define `buildCommand: npm run vercel-build`, que aplica as migrations e gera `.vercel/output` (Build Output API: estáticos + uma função com a API empacotada pelo esbuild + rotas e headers). Nos previews, as mutações aceitam também `https://$VERCEL_URL` e `https://$VERCEL_BRANCH_URL`.
 2. Adicione a integração **Neon ↔ Vercel** com um branch do Neon por preview: ela injeta `DATABASE_URL` em cada preview, e as migrations rodam nesse branch, nunca em produção. Produção usa o banco principal.
-3. Defina `SETUP_TOKEN`, `CRON_SECRET`, `RP_ID`, `ORIGIN` e as chaves VAPID nos ambientes Preview e Production.
+3. Defina `SETUP_TOKEN`, `CRON_SECRET`, `RP_ID`, `VITE_RP_ID` (igual ao `RP_ID`), `ORIGIN` e as chaves VAPID nos ambientes Preview e Production.
 4. Lembrete diário: o plano Hobby da Vercel só permite cron diário, então quem chama `/api/cron/reminder` de hora em hora é o workflow `.github/workflows/reminder.yml`. Em *Settings → Secrets and variables → Actions* do repositório, crie `APP_URL` (ex.: `https://organizame.vercel.app`, sem barra no fim) e `CRON_SECRET` (o mesmo valor da Vercel).
 5. Confira no preview: `GET /api/health` → 200 e `GET /api/me` sem login → 401 (não 404), o que prova que a rota `/api` chega ao Hono com o caminho original.

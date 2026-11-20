@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { monthKeyOf } from '@shared/dates.ts'
+import { addMonthsToKey, monthKeyOf } from '@shared/dates.ts'
 import { computeMonthTotals } from '@shared/month.ts'
 import type {
   CategoryCreate,
@@ -321,12 +321,35 @@ export function useDeleteInstallmentPlan() {
   return useMutation({ mutationFn: (id: string) => api.deleteInstallmentPlan(id), onSettled: () => invalidateMoney(qc) })
 }
 
+/**
+ * Paga a fatura (marca as compras como pagas). Antes, guarda quais compras
+ * dela estavam pendentes, para o Desfazer devolver só essas a 'pending'.
+ * As compras de uma fatura caem nos meses M-2 a M do vencimento.
+ */
 export function usePayStatement() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ paymentMethodId, month }: { paymentMethodId: string; month: MonthKey }) =>
-      api.payStatement(paymentMethodId, month),
+    mutationFn: async ({ paymentMethodId, month }: { paymentMethodId: string; month: MonthKey }) => {
+      const months = [-2, -1, 0].map((n) => addMonthsToKey(month, n))
+      const views = await Promise.all(months.map((m) => qc.fetchQuery({ queryKey: qk.month(m), queryFn: () => api.getMonth(m) })))
+      const pendingIds = views
+        .flatMap((v) => v.transactions)
+        .filter((t) => !t.projected && t.paymentMethodId === paymentMethodId && t.statementMonth === month && t.status === 'pending')
+        .map((t) => t.id)
+      const statement = await api.payStatement(paymentMethodId, month)
+      return { statement, pendingIds }
+    },
+    onSettled: () => invalidateMoney(qc),
+  })
+}
+
+/** Desfaz o pagamento de fatura: volta a 'pending' as compras que estavam pendentes. */
+export function useUndoPayStatement() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.updateTransaction(id, { status: 'pending' }))),
     onSettled: () => invalidateMoney(qc),
   })
 }
