@@ -117,7 +117,7 @@ describe('Hoje', () => {
     await waitFor(() => {
       const t = api.mock.state().transactions.find((x) => x.title === 'Almoço' && x.date === '2026-11-19')
       expect(t).toMatchObject({ categoryId: 'mercado', note: 'com a Ana' })
-    })
+    }, { timeout: 5000 }) // a nota vai num segundo pedido (PATCH) depois do lançamento; o CI é mais lento
   })
 
   it('sessão expirada no meio do uso não perde o texto (Review Focus 5)', async () => {

@@ -13,6 +13,8 @@ export default defineConfig({
     VitePWA({
       // Service worker novo assume na hora; a casca é pequena e não há estado no SW.
       registerType: 'autoUpdate',
+      // Registro feito em src/main.tsx (registerSW), que recarrega a página quando há versão nova.
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'theme-init.js', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'organizaME',
@@ -35,6 +37,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
+        clientsClaim: true,
+        skipWaiting: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

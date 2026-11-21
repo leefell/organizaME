@@ -43,6 +43,8 @@ writeFileSync(
       routes: [
         { src: '^/assets/(.*)$', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
         { src: '^/(.*)$', headers: SECURITY_HEADERS, continue: true },
+        // Service worker e index.html sempre revalidados: senão o navegador segue numa versão antiga.
+        { src: '^/(sw\\.js|registerSW\\.js|index\\.html|manifest\\.webmanifest)?$', headers: { 'Cache-Control': 'no-cache' }, continue: true },
         { handle: 'filesystem' },
         { src: '^/api(?:/.*)?$', dest: '/api' },
         { src: '^/(.*)$', dest: '/index.html' },
