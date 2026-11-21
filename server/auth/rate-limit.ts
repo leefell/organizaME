@@ -38,16 +38,22 @@ export async function hit(db: Db, key: string, now: Date, windowMs = LOGIN_WINDO
   return row!.count
 }
 
-/** Conta uma tentativa de login (por IP e global). true = passou de um dos limites → 429 sem checar senha. */
-export async function loginAttemptLimited(db: Db, c: Context, now: Date): Promise<boolean> {
+/**
+ * Conta uma tentativa de login. true = passou do limite → 429 sem checar a credencial.
+ * O limite global vale só para senha: passkey não se adivinha por tentativa, e se ela também
+ * caísse no global, qualquer um trancaria o dono para fora mandando 20 senhas erradas.
+ */
+export async function loginAttemptLimited(db: Db, c: Context, now: Date, opts: { global?: boolean } = {}): Promise<boolean> {
   const perIp = await hit(db, `login:${clientIp(c)}`, now)
-  const global = await hit(db, LOGIN_GLOBAL_KEY, now)
-  return perIp > LOGIN_MAX_PER_IP || global > LOGIN_MAX_GLOBAL
+  if (perIp > LOGIN_MAX_PER_IP) return true
+  if (opts.global === false) return false
+  return (await hit(db, LOGIN_GLOBAL_KEY, now)) > LOGIN_MAX_GLOBAL
 }
 
 /** Login ok: zera o contador do IP e devolve a tentativa ao global (o global conta só falhas). */
-export async function loginSucceeded(db: Db, c: Context): Promise<void> {
+export async function loginSucceeded(db: Db, c: Context, opts: { global?: boolean } = {}): Promise<void> {
   await db.delete(rateLimits).where(eq(rateLimits.key, `login:${clientIp(c)}`))
+  if (opts.global === false) return
   await db
     .update(rateLimits)
     .set({ count: sql`greatest(${rateLimits.count} - 1, 0)` })

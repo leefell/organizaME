@@ -127,6 +127,8 @@ export function SecuritySection() {
       </Section>
       )}
 
+      <PasswordSection />
+
       <Section title="Sessões ativas">
         <ul>
           {(sessions.data ?? []).map((s) => (
@@ -146,6 +148,45 @@ export function SecuritySection() {
         </ul>
       </Section>
     </>
+  )
+}
+
+function PasswordSection() {
+  const api = useApi()
+  const qc = useQueryClient()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function save() {
+    setMsg(null)
+    if (next.length < 8) return setMsg('A senha nova precisa de pelo menos 8 caracteres.')
+    setBusy(true)
+    try {
+      await api.changePassword({ currentPassword: current, newPassword: next })
+      setCurrent('')
+      setNext('')
+      await qc.invalidateQueries({ queryKey: qk.sessions })
+      setMsg('Senha trocada. As outras sessões foram encerradas.')
+    } catch (e) {
+      setMsg((e as { status?: number })?.status === 403 ? 'A senha atual não confere.' : 'Não deu para trocar a senha. Tente de novo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Senha">
+      <div className="space-y-3">
+        <TextField label="Senha atual" type="password" value={current} onChange={setCurrent} />
+        <TextField label="Senha nova" type="password" value={next} onChange={setNext} hint="Pelo menos 8 caracteres. Encerra as outras sessões." />
+        <Button onClick={save} disabled={busy || !current || !next}>
+          Trocar senha
+        </Button>
+        {msg && <p className="text-caption text-ink-soft" role="status">{msg}</p>}
+      </div>
+    </Section>
   )
 }
 

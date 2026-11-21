@@ -11,6 +11,7 @@ import type {
   DeleteResult,
   EntryBody,
   LoginBody,
+  PasswordChangeBody,
   Passkey,
   PaymentMethodCreate,
   PaymentMethodUpdate,
@@ -57,6 +58,8 @@ export interface ApiClient {
   login(body: LoginBody): Promise<void>
   /** POST /auth/logout → 204 */
   logout(): Promise<void>
+  /** POST /auth/password → 204 (encerra as outras sessões); 403 se a senha atual estiver errada */
+  changePassword(body: PasswordChangeBody): Promise<void>
   /** GET /me → { authenticated: true } ou ApiError 401 */
   me(): Promise<{ authenticated: true }>
 

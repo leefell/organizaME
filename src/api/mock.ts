@@ -388,6 +388,10 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         authenticated = true
       }, { auth: false }),
     logout: () => run(() => { authenticated = false }, { auth: false }),
+    changePassword: ({ currentPassword }) =>
+      run(() => {
+        if (currentPassword === MOCK_PASSWORD_WRONG) throw new ApiError(403, 'invalid_credentials')
+      }),
     me: () => run(() => ({ authenticated: true as const })),
 
     passkeyRegisterOptions: () => run(() => { throw new ApiError(501, 'passkey_not_in_mock') }),

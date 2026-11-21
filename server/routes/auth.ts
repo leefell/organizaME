@@ -1,11 +1,11 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
-import { desc, eq } from 'drizzle-orm'
+import { desc, eq, ne } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { getCookie } from 'hono/cookie'
-import { idParamSchema, loginBodySchema, passkeyLoginVerifyBodySchema, passkeyRegisterVerifyBodySchema } from '../../shared/schemas.ts'
+import { idParamSchema, loginBodySchema, passkeyLoginVerifyBodySchema, passkeyRegisterVerifyBodySchema, passwordChangeBodySchema } from '../../shared/schemas.ts'
 import { sha256 } from '../auth/crypto.ts'
 import { authenticationOptions, registrationOptions, verifyAuthentication, verifyRegistration } from '../auth/passkey.ts'
-import { verifyPassword } from '../auth/password.ts'
+import { hashPassword, verifyPassword } from '../auth/password.ts'
 import { clientIp, hit, loginAttemptLimited, loginSucceeded, PASSKEY_OPTIONS_MAX_PER_IP } from '../auth/rate-limit.ts'
 import { clearSessionCookie, requireSession, SESSION_COOKIE, startSession } from '../auth/session.ts'
 import { credentials, passkeys, sessions } from '../db/schema.ts'
@@ -40,11 +40,11 @@ export const authPublicRoutes = new Hono<HonoEnv>()
   })
   .post('/passkey/login/verify', validate('json', passkeyLoginVerifyBodySchema), async (c) => {
     const { db, env, now } = c.get('deps')
-    if (await loginAttemptLimited(db, c, now())) return fail(c, 429, 'too_many_attempts')
+    if (await loginAttemptLimited(db, c, now(), { global: false })) return fail(c, 429, 'too_many_attempts')
     const response = c.req.valid('json').response as unknown as AuthenticationResponseJSON
     const ok = await verifyAuthentication(db, env, now(), response).catch(() => false)
     if (!ok) return fail(c, 401, 'invalid_credentials')
-    await loginSucceeded(db, c)
+    await loginSucceeded(db, c, { global: false })
     await startSession(c)
     return c.body(null, 204)
   })
@@ -62,6 +62,16 @@ export const authPrivateRoutes = new Hono<HonoEnv>()
     const response = body.response as unknown as RegistrationResponseJSON
     const ok = await verifyRegistration(db, env, now(), response, body.name).catch(() => false)
     return ok ? c.body(null, 204) : fail(c, 400, 'passkey_not_verified')
+  })
+  .post('/password', validate('json', passwordChangeBodySchema), async (c) => {
+    const { db, passwordCost } = c.get('deps')
+    const { currentPassword, newPassword } = c.req.valid('json')
+    const [cred] = await db.select().from(credentials)
+    if (!cred || !(await verifyPassword(currentPassword, cred.passwordHash))) return fail(c, 403, 'invalid_credentials')
+    await db.update(credentials).set({ passwordHash: await hashPassword(newPassword, passwordCost) }).where(eq(credentials.id, cred.id))
+    // Senha nova encerra todas as outras sessões: quem entrou com a senha antiga perde o acesso.
+    await db.delete(sessions).where(ne(sessions.id, c.get('sessionId')!))
+    return c.body(null, 204)
   })
   .get('/passkeys', async (c) => {
     const rows = await c.get('deps').db.select().from(passkeys).orderBy(desc(passkeys.createdAt))

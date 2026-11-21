@@ -288,6 +288,8 @@ export const setupStatusSchema = z.object({ needsSetup: z.boolean() })
 
 /** POST /auth/login (só valida forma; a senha errada é 401, não 400). */
 export const loginBodySchema = z.strictObject({ password: z.string().min(1).max(256) })
+/** POST /auth/password (com sessão) */
+export const passwordChangeBodySchema = z.strictObject({ currentPassword: z.string().min(1).max(256), newPassword: passwordSchema })
 /** GET /me */
 export const meSchema = z.object({ authenticated: z.literal(true) })
 
@@ -528,6 +530,7 @@ export const pushUnsubscribeBodySchema = z.strictObject({ endpoint: z.url({ prot
 
 export type SetupBody = z.infer<typeof setupBodySchema>
 export type LoginBody = z.infer<typeof loginBodySchema>
+export type PasswordChangeBody = z.infer<typeof passwordChangeBodySchema>
 export type CategoryCreate = z.input<typeof categoryCreateSchema>
 export type CategoryUpdate = z.infer<typeof categoryUpdateSchema>
 export type PaymentMethodCreate = z.input<typeof paymentMethodCreateSchema>

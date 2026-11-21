@@ -157,6 +157,24 @@ describe('passkeys', () => {
   })
 })
 
+describe('troca de senha', () => {
+  it('exige sessão e a senha atual; troca, encerra as outras sessões e a senha antiga deixa de valer', async () => {
+    const t = await testApp()
+    const current = await t.login()
+    const other = cookieFrom(await t.req('POST', '/api/auth/login', { body: { password: TEST_PASSWORD } }))
+    const body = { currentPassword: TEST_PASSWORD, newPassword: 'senha-nova-456' }
+
+    expect((await t.req('POST', '/api/auth/password', { body })).status).toBe(401)
+    expect((await t.req('POST', '/api/auth/password', { cookie: current, body: { ...body, currentPassword: 'errada' } })).status).toBe(403)
+    expect((await t.req('POST', '/api/auth/password', { cookie: current, body })).status).toBe(204)
+
+    expect((await t.req('GET', '/api/me', { cookie: current })).status).toBe(200)
+    expect((await t.req('GET', '/api/me', { cookie: other })).status).toBe(401)
+    expect((await t.req('POST', '/api/auth/login', { body: { password: TEST_PASSWORD } })).status).toBe(401)
+    expect((await t.req('POST', '/api/auth/login', { body: { password: 'senha-nova-456' } })).status).toBe(204)
+  })
+})
+
 describe('headers globais', () => {
   it('CSP, HSTS, nosniff e Referrer-Policy', async () => {
     const { req } = await testApp()
@@ -189,6 +207,19 @@ describe('revisão final (Peneira)', () => {
     }
     const res = await t.req('POST', '/api/auth/login', { body: { password: TEST_PASSWORD }, headers: { 'x-forwarded-for': '10.0.1.1' } })
     expect(res.status).toBe(429)
+  })
+
+  it('limite global de senha não bloqueia o login por passkey (dono não fica trancado para fora)', async () => {
+    const t = await testApp()
+    const cookie = await t.login()
+    const reg = (await (await t.req('POST', '/api/auth/passkey/register/options', { cookie })).json()) as { challenge: string }
+    await t.req('POST', '/api/auth/passkey/register/verify', { cookie, body: { response: credential(reg.challenge) } })
+    for (let i = 0; i < 25; i++) {
+      await t.req('POST', '/api/auth/login', { body: { password: 'errada' }, headers: { 'x-forwarded-for': `10.0.2.${i}` } })
+    }
+    const opts = (await (await t.req('POST', '/api/auth/passkey/login/options', { headers: { 'x-forwarded-for': '10.0.3.1' } })).json()) as { challenge: string }
+    const res = await t.req('POST', '/api/auth/passkey/login/verify', { body: { response: credential(opts.challenge) }, headers: { 'x-forwarded-for': '10.0.3.1' } })
+    expect(res.status).toBe(204)
   })
 
   it('options de passkey: apaga challenges vencidos e limita por IP', async () => {

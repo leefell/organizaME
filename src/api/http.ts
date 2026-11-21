@@ -47,6 +47,7 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
     setup: (b) => empty('POST', '/setup', b),
     login: (b) => empty('POST', '/auth/login', b),
     logout: () => empty('POST', '/auth/logout'),
+    changePassword: (b) => empty('POST', '/auth/password', b),
     me: () => json('GET', '/me'),
 
     passkeyRegisterOptions: () => json('POST', '/auth/passkey/register/options'),
