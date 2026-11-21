@@ -1,147 +1,52 @@
 # organizaME
 
-## Description
-organizaME is a serverless personal finance management system optimized for rapid data entry, multi-device synchronization, and future financial visibility. It utilizes a centralized PostgreSQL database and Vercel Serverless Functions to provide a secure, private environment for tracking income, expenses, and long-term installment plans.
+App pessoal de finanças de um único usuário: lance um gasto escrevendo como se fala ("32 almoço"), veja o mês, a fatura do cartão, as recorrências e as histórias do dia.
 
-## Architecture Overview
+- Front: React 19 + Vite + PWA (`src/`)
+- Back: Hono numa única função Vercel + Drizzle + Neon Postgres (`server/`)
+- Regras puras compartilhadas (dinheiro, datas, fatura, leitor de texto, histórias): `shared/`
 
-### Layers
-*   **Presentation Layer**: A React-based Single Page Application (SPA) utilizing Vite for builds. It handles user interactions, data visualization (Recharts), and state management (Zustand).
-*   **Application Layer (Backend)**: Vercel Serverless Functions located in the `/api` directory. These functions handle business logic, authentication, and database orchestration.
-*   **Infrastructure Layer**: A PostgreSQL relational database managed through a connection pool.
+## Rodar localmente
 
-### Key Design Decisions
-*   **Serverless Execution**: To minimize maintenance and costs, the entire backend is designed to run within ephemeral serverless environments.
-*   **Centralized Persistence**: Shifted from local IndexedDB to cloud-hosted PostgreSQL to enable cross-device data access.
-*   **Atomic Transactions**: Installment plan creation uses SQL transactions (BEGIN/COMMIT) to ensure that either all installments are created or none are, preventing data corruption.
-
-### Persistence Strategy
-Data is persisted in a PostgreSQL instance. The application uses the `pg` library for connection pooling. Connection strings are managed via environment variables to maintain environment parity between development and production.
-
-### Authentication Strategy
-The system uses a single-admin authentication model. Access is restricted via a password hash stored in the environment. Upon successful verification, a JSON Web Token (JWT) is issued and stored in an `HttpOnly`, `Secure` cookie to mitigate Cross-Site Scripting (XSS) risks.
-
-## Tech Stack
-*   **Frontend**: React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, Framer Motion, Recharts, React Router.
-*   **Backend**: Node.js, Vercel Serverless Functions.
-*   **Database**: PostgreSQL.
-*   **Security**: Bcryptjs (hashing), JSONWebToken (session management).
-
-## Environment Variables
-The following variables must be defined in the `.env` file (local) or Vercel dashboard (production):
-
-| Variable | Description |
-| :--- | :--- |
-| `DATABASE_URL` | PostgreSQL connection string (URI format). |
-| `ADMIN_PASSWORD_HASH` | Bcrypt hash of the admin password. |
-| `JWT_SECRET` | A long, random string used to sign session tokens. |
-
-## Installation (Local Development)
-
-### 1. Prerequisites
-*   Node.js (v20 or higher)
-*   PostgreSQL instance (Local or hosted like Neon.tech)
-
-### 2. Dependency Installation
 ```bash
 npm install
+cp .env.example .env        # preencha SETUP_TOKEN com qualquer valor
+npm run dev:api             # API em http://localhost:8787 (PGlite em .data/pglite se não houver DATABASE_URL)
+npm run dev                 # front em http://localhost:5173 (proxy de /api para a API)
 ```
 
-### 3. Database Setup
-Ensure your `DATABASE_URL` points to an empty database. The tables will be initialized through the application interface.
+Sem API: `npm run dev:mock` usa o adaptador em memória.
 
-### 4. Password Hash Generation
-Generate the hash for your desired password using the following command:
-```bash
-node -e "console.log(require('bcryptjs').hashSync('YOUR_PASSWORD_HERE', 10))"
-```
-Copy the output to the `ADMIN_PASSWORD_HASH` environment variable.
+Primeiro acesso: abra `/configurar`, informe o `SETUP_TOKEN` e defina a senha. Depois cadastre uma passkey em Ajustes.
 
-### 5. Running the Application
-To run the frontend and backend locally (requires Vercel CLI for API simulation):
-```bash
-npm run dev
-# In another terminal to run API:
-vercel dev
-```
+## Scripts
 
-## Production Deployment (Vercel)
+| Script | O que faz |
+|---|---|
+| `dev`, `dev:api`, `dev:mock` | front, API local, front com mock |
+| `typecheck`, `lint`, `test` | `tsc -b`, ESLint, Vitest |
+| `test:e2e` | Playwright |
+| `db:generate` | gera migration SQL a partir de `server/db/schema.ts` |
+| `db:migrate` | aplica as migrations (Neon com `DATABASE_URL`, senão PGlite local) |
+| `vercel-build` | migrations + `.vercel/output` (usado pela Vercel) |
+| `build:vercel-local` | monta `.vercel/output` e testa a função empacotada em Node puro |
 
-### Configuration
-*   **Build Command**: `tsc -b && vite build`
-*   **Output Directory**: `dist`
-*   **Install Command**: `npm install`
+## Variáveis de ambiente
 
-### Deployment Steps
-1.  Connect the repository to Vercel.
-2.  Configure the environment variables listed in the "Environment Variables" section.
-3.  Execute the deployment.
-4.  Once deployed, navigate to the `/settings` page and click **"Inicializar Tabelas (Setup)"** to create the schema.
+| Variável | Uso |
+|---|---|
+| `DATABASE_URL` | Postgres do Neon. Obrigatória na Vercel. |
+| `SETUP_TOKEN` | token de uso único para definir a senha no primeiro acesso |
+| `CRON_SECRET` | segredo que o workflow do lembrete envia em `Authorization: Bearer` |
+| `RP_ID` | domínio do WebAuthn (ex.: `organizame.vercel.app`). Passkeys só funcionam nele; nos previews, use a senha |
+| `VITE_RP_ID` | mesmo valor de `RP_ID`, lido pelo front no build; fora desse domínio a interface esconde a passkey |
+| `ORIGIN` | origem pública (ex.: `https://organizame.vercel.app`); usada no WebAuthn e na checagem de Origin |
+| `VAPID_PUBLIC`, `VAPID_PRIVATE` | Web Push (`npx web-push generate-vapid-keys`) |
 
-### Serverless Limitations
-*   **Cold Starts**: Initial requests after inactivity may experience slight latency due to function initialization.
-*   **Database Connections**: PostgreSQL connection pooling must be managed carefully to avoid exceeding the maximum connection limit of the database provider.
+## Deploy (Vercel + Neon)
 
-## Database Schema Overview
-
-### Tables
-*   **categories**: Stores user-defined categories.
-    *   `id` (UUID, PK)
-    *   `name` (TEXT)
-    *   `color` (TEXT)
-*   **installment_plans**: Stores metadata for recurring purchase plans.
-    *   `id` (UUID, PK)
-    *   `title` (TEXT)
-    *   `total_amount` (DECIMAL)
-    *   `installment_count` (INTEGER)
-    *   `start_date` (DATE)
-*   **transactions**: Stores individual financial records.
-    *   `id` (UUID, PK)
-    *   `title` (TEXT)
-    *   `amount` (DECIMAL)
-    *   `type` (income/expense)
-    *   `date` (DATE)
-    *   `category_id` (FK)
-    *   `status` (paid/pending)
-    *   `installment_plan_id` (FK, NULLABLE)
-
-## Authentication Flow
-1.  **Request**: User submits a password via the `/login` route.
-2.  **Verification**: The backend compares the submitted password with `ADMIN_PASSWORD_HASH` using `bcrypt.compare()`.
-3.  **Token Issuance**: If valid, a JWT containing the admin role is signed.
-4.  **Cookie Storage**: The JWT is sent to the client in a `Set-Cookie` header with the following attributes: `HttpOnly`, `Secure`, `SameSite=Strict`.
-5.  **Route Protection**: Middleware intercepts requests to `/api/*`. It parses the cookie, verifies the JWT, and rejects unauthorized requests with a `401` status.
-
-## Usage Guide
-
-### Logging In
-Access the root URL. If no valid session cookie is found, you will be redirected to `/login`. Enter the plain-text password corresponding to the configured hash.
-
-### Creating Transactions
-Use the **"Nova Transação"** button. Transactions can be "Income" (positive balance) or "Expense" (negative balance). Select a category and payment method for accurate reporting.
-
-### Installments
-When creating an expense, toggle the **"Parcelar esta despesa?"** option. Enter the total number of installments. The system will automatically generate future transaction entries, each dated one month apart from the start date.
-
-### Managing Categories
-Navigate to the **"Categorias"** page to add or remove custom categories with unique color identifiers.
-
-## Security Considerations
-*   **Password Protection**: Passwords are never stored in plain text. Bcrypt with 10 salt rounds is the mandatory hashing method.
-*   **Transport Security**: The application must be accessed over HTTPS to protect the session cookie and data in transit.
-*   **XSS Prevention**: The session token is inaccessible to client-side JavaScript due to the `HttpOnly` flag.
-
-## Project Structure
-```text
-/api                # Vercel Serverless Functions (Backend)
-  ├── _lib/         # Shared utilities, database config, and middleware
-  ├── auth.ts       # Authentication handler
-  ├── transactions.ts # Transaction CRUD operations
-  └── ...
-/src                # React SPA (Frontend)
-  ├── components/   # Reusable UI components (Sidebar, Layout, Forms)
-  ├── hooks/        # Custom React hooks for API interaction
-  ├── pages/        # Main application views (Dashboard, History, etc.)
-  ├── store/        # Zustand global state definitions
-  └── App.tsx       # Routing and layout orchestration
-```
+1. Crie o projeto na Vercel ligado a este repositório. O `vercel.json` já define `buildCommand: npm run vercel-build`, que aplica as migrations e gera `.vercel/output` (Build Output API: estáticos + uma função com a API empacotada pelo esbuild + rotas e headers). Nos previews, as mutações aceitam também `https://$VERCEL_URL` e `https://$VERCEL_BRANCH_URL`.
+2. Adicione a integração **Neon ↔ Vercel** com um branch do Neon por preview: ela injeta `DATABASE_URL` em cada preview, e as migrations rodam nesse branch, nunca em produção. Produção usa o banco principal.
+3. Defina `SETUP_TOKEN`, `CRON_SECRET`, `RP_ID`, `VITE_RP_ID` (igual ao `RP_ID`), `ORIGIN` e as chaves VAPID nos ambientes Preview e Production.
+4. Lembrete diário: o plano Hobby da Vercel só permite cron diário, então quem chama `/api/cron/reminder` de hora em hora é o workflow `.github/workflows/reminder.yml`. Em *Settings → Secrets and variables → Actions* do repositório, crie `APP_URL` (ex.: `https://organizame.vercel.app`, sem barra no fim) e `CRON_SECRET` (o mesmo valor da Vercel).
+5. Confira no preview: `GET /api/health` → 200 e `GET /api/me` sem login → 401 (não 404), o que prova que a rota `/api` chega ao Hono com o caminho original.

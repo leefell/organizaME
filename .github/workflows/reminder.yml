@@ -1,0 +1,21 @@
+name: Lembrete diário
+
+# O plano Hobby da Vercel só permite cron diário; este workflow chama o lembrete de hora em hora.
+# O servidor decide se envia (horário escolhido em Ajustes, sem lançamento hoje, no máximo 1 por dia).
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar /api/cron/reminder
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/reminder"

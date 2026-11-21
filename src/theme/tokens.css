@@ -1,0 +1,291 @@
+/*
+ * Tokens visuais do organizaME. Fonte: docs/design/tokens.md.
+ * Cada tema é um bloco de custom properties sob [data-theme], com a paleta
+ * das histórias repetida em cada um (miniaturas de tema não herdam a do pai).
+ * Sem data-theme (antes do JS rodar), segue o sistema entre Leite e Pimenta.
+ * Adicionar um tema = um bloco aqui e uma entrada em themes.ts
+ * (tokens.test.ts confere a paridade e o contraste).
+ */
+
+:root,
+[data-theme='leite'] {
+  color-scheme: light;
+  --bg: #FAF8F5;
+  --surface: #FFFFFF;
+  --surface-2: #F0ECE6;
+  --ink: #1A1A1A;
+  --ink-soft: #5C5853;
+  --line: #E7E2DA;
+  --accent: #C8431F;
+  --on-accent: #FFFFFF;
+  --accent-ink: #A8381A;
+  /* Despesa: no Leite o sinal e o peso carregam o sentido, sem vermelho. */
+  --expense: var(--ink);
+  --shadow: rgba(26,26,26,.18);
+  /* Gráficos: par validado (dataviz) para entrou/saiu. */
+  --chart-in: #2E7D4F;
+  --chart-out: #C8431F;
+
+  --story-0: #C8431F;
+  --on-story-0: #FFF6EC;
+  --story-1: #F2A541;
+  --on-story-1: #23301A;
+  --story-2: #E86F8E;
+  --on-story-2: #2A1020;
+  --story-3: #4F6B2A;
+  --on-story-3: #FFF6EC;
+  --story-4: #4A4E9C;
+  --on-story-4: #FFF6EC;
+
+  --story-fill-0: var(--story-0);
+  --story-fill-1: var(--story-1);
+  --story-fill-2: var(--story-2);
+  --story-fill-3: var(--story-3);
+  --story-fill-4: var(--story-4);
+  --ring-glow: none;
+}
+
+/* Pimenta: escuro padrão. Preto de verdade, verde-pimenta de destaque,
+   vermelho-pimenta para despesas e alertas. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #111111;
+    --surface-2: #1C1C1C;
+    --ink: #F4F1EA;
+    --ink-soft: #A8A39A;
+    --line: #262626;
+    --accent: #4ADE80;
+    --on-accent: #000000;
+    --accent-ink: #4ADE80;
+    --expense: #FF5C52;
+    --shadow: rgba(0,0,0,.8);
+    --chart-in: #25B06A;
+    --chart-out: #E8463C;
+
+    --story-0: #E5383B;
+    --on-story-0: #000000;
+    --story-1: #4ADE80;
+    --on-story-1: #000000;
+    --story-2: #FF8A1F;
+    --on-story-2: #000000;
+    --story-3: #FFD23F;
+    --on-story-3: #000000;
+    --story-4: #9D1F3A;
+    --on-story-4: #FFF4EC;
+
+    --story-fill-0: var(--story-0);
+    --story-fill-1: var(--story-1);
+    --story-fill-2: var(--story-2);
+    --story-fill-3: var(--story-3);
+    --story-fill-4: var(--story-4);
+    --ring-glow: none;
+  }
+}
+
+[data-theme='pimenta'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #111111;
+  --surface-2: #1C1C1C;
+  --ink: #F4F1EA;
+  --ink-soft: #A8A39A;
+  --line: #262626;
+  --accent: #4ADE80;
+  --on-accent: #000000;
+  --accent-ink: #4ADE80;
+  --expense: #FF5C52;
+  --shadow: rgba(0,0,0,.8);
+  --chart-in: #25B06A;
+  --chart-out: #E8463C;
+
+  --story-0: #E5383B;
+  --on-story-0: #000000;
+  --story-1: #4ADE80;
+  --on-story-1: #000000;
+  --story-2: #FF8A1F;
+  --on-story-2: #000000;
+  --story-3: #FFD23F;
+  --on-story-3: #000000;
+  --story-4: #9D1F3A;
+  --on-story-4: #FFF4EC;
+
+  --story-fill-0: var(--story-0);
+  --story-fill-1: var(--story-1);
+  --story-fill-2: var(--story-2);
+  --story-fill-3: var(--story-3);
+  --story-fill-4: var(--story-4);
+  --ring-glow: none;
+}
+
+[data-theme='neon86'] {
+  color-scheme: dark;
+  --bg: #1A0B2E;
+  --surface: #26113F;
+  --surface-2: #341A55;
+  --ink: #FFE9F6;
+  --ink-soft: #C9A6D9;
+  --line: #45246A;
+  --accent: #FF3EA5;
+  --on-accent: #1A0B2E;
+  --accent-ink: #FF3EA5;
+  --expense: var(--ink);
+  --shadow: rgba(255,62,165,.25);
+  --chart-in: #1598B4;
+  --chart-out: #EE4A9E;
+
+  --story-0: #FF3EA5;
+  --on-story-0: #1A0B2E;
+  --story-1: #FF8A3D;
+  --on-story-1: #1A0B2E;
+  --story-2: #7B2FF7;
+  --on-story-2: #FFE9F6;
+  --story-3: #00D1C1;
+  --on-story-3: #1A0B2E;
+  --story-4: #FFC94A;
+  --on-story-4: #1A0B2E;
+
+  /* Único tema com degradê: pôr do sol só no terço de baixo. Manchete e
+     detalhe ficam na área sólida de cima; o botão de ação, embaixo, tem
+     fundo --surface próprio (contraste AA garantido em tokens.test.ts). */
+  --story-fill-0: linear-gradient(180deg, var(--story-0) 66.67%, rgb(123 47 247 / 0.7));
+  --story-fill-1: linear-gradient(180deg, var(--story-1) 66.67%, rgb(123 47 247 / 0.7));
+  --story-fill-2: linear-gradient(180deg, var(--story-2) 66.67%, rgb(123 47 247 / 0.7));
+  --story-fill-3: linear-gradient(180deg, var(--story-3) 66.67%, rgb(123 47 247 / 0.7));
+  --story-fill-4: linear-gradient(180deg, var(--story-4) 66.67%, rgb(123 47 247 / 0.7));
+  --ring-glow: 0 0 12px 1px var(--story-0);
+}
+
+/* Tailwind: zera as escalas padrão para só existir o que os tokens definem. */
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --text-*: initial;
+
+  --font-sans: 'Familjen Grotesk', system-ui, sans-serif;
+
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-caption--font-weight: 500;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-title: 20px;
+  --text-title--line-height: 26px;
+  --text-title--font-weight: 600;
+  --text-heading: 28px;
+  --text-heading--line-height: 32px;
+  --text-heading--font-weight: 700;
+  --text-heading--letter-spacing: -0.01em;
+  --text-figure: 48px;
+  --text-figure--line-height: 48px;
+  --text-figure--font-weight: 700;
+  --text-figure--letter-spacing: -0.03em;
+  --text-figure-lg: 64px;
+  --text-figure-lg--line-height: 64px;
+  --text-figure-lg--font-weight: 700;
+  --text-figure-lg--letter-spacing: -0.03em;
+  --text-story: 40px;
+  --text-story--line-height: 42px;
+  --text-story--font-weight: 700;
+  --text-story--letter-spacing: -0.02em;
+  --text-story-lg: 56px;
+  --text-story-lg--line-height: 58px;
+  --text-story-lg--font-weight: 700;
+  --text-story-lg--letter-spacing: -0.02em;
+
+  --radius-pill: 9999px;
+  --radius-sheet: 28px;
+  --radius-btn: 14px;
+
+  --spacing-gutter: 20px;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-expense: var(--expense);
+  --color-chart-in: var(--chart-in);
+  --color-chart-out: var(--chart-out);
+  --color-transparent: transparent;
+  --color-story-0: var(--story-0);
+  --color-story-1: var(--story-1);
+  --color-story-2: var(--story-2);
+  --color-story-3: var(--story-3);
+  --color-story-4: var(--story-4);
+  --color-on-story-0: var(--on-story-0);
+  --color-on-story-1: var(--on-story-1);
+  --color-on-story-2: var(--on-story-2);
+  --color-on-story-3: var(--on-story-3);
+  --color-on-story-4: var(--on-story-4);
+
+  --shadow-float: 0 12px 32px -12px var(--shadow);
+}
+
+/* `body-strong` = text-body + font-semibold; utilitário para não esquecer o par. */
+@utility text-body-strong {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+@keyframes ring-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@utility animate-ring-pulse {
+  animation: ring-pulse 2.4s ease-in-out infinite;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
