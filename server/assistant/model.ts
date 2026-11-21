@@ -75,8 +75,29 @@ function retryAfterMs(h: string | null): number | null {
 }
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
-/** Flash do free tier; troque com GEMINI_MODEL sem mexer no código. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
+/** Apelido estável do Flash atual (free tier); troque com GEMINI_MODEL sem mexer no código. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
+/** Modelo mais leve tentado quando o principal responde sobrecarregado (GEMINI_FALLBACK_MODEL; vazio desliga). */
+export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite'
+
+/**
+ * Tenta os modelos em ordem: se um responde sobrecarregado (429/500/503), passa ao próximo na mesma
+ * chamada. Só repassa o erro (para o callWithRetry) quando todos estão sobrecarregados.
+ */
+export function withFallback(models: AssistantModel[]): AssistantModel {
+  return async (req) => {
+    let last: unknown
+    for (const m of models) {
+      try {
+        return await m(req)
+      } catch (err) {
+        if (!(err instanceof ModelHttpError) || !RETRYABLE.has(err.status)) throw err
+        last = err
+      }
+    }
+    throw last
+  }
+}
 
 interface GeminiPart {
   text?: string
@@ -99,6 +120,13 @@ function toGemini(m: ModelMessage): GeminiContent {
   return { role: 'model', parts: [...(m.text ? [{ text: m.text }] : []), ...m.calls.map((c) => ({ functionCall: { ...(c.id ? { id: c.id } : {}), name: c.name, args: c.args } }))] }
 }
 
+/** Modelo principal + reserva mais leve. `fallback: 'none'` desliga a reserva. */
+export function createGeminiChain(apiKey: string, primary?: string, fallback?: string): AssistantModel {
+  const main = createGeminiModel(apiKey, primary ?? DEFAULT_GEMINI_MODEL)
+  const reserve = fallback === 'none' ? null : (fallback ?? DEFAULT_GEMINI_FALLBACK_MODEL)
+  return reserve ? withFallback([main, createGeminiModel(apiKey, reserve)]) : main
+}
+
 /** Gemini via REST. Não manda nada além do que o loop monta (frase, contexto e resultados de leitura). */
 export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL): AssistantModel {
   return async ({ system, messages, tools, signal }) => {
@@ -112,7 +140,10 @@ export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL):
         tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
       }),
     })
-    if (!res.ok) throw new ModelHttpError(res.status, retryAfterMs(res.headers.get('retry-after')))
+    if (!res.ok) {
+      console.error(`[assistant] gemini ${model} respondeu ${res.status}`)
+      throw new ModelHttpError(res.status, retryAfterMs(res.headers.get('retry-after')))
+    }
     const body = (await res.json()) as { candidates?: { content?: GeminiContent }[] }
     const content = body.candidates?.[0]?.content
     if (!content?.parts) throw new Error('gemini: resposta vazia')

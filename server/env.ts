@@ -11,6 +11,8 @@ export interface AppEnv {
   /** Assistente (Gemini). Sem chave, POST /assistant responde `{ unavailable: true }`. */
   GEMINI_API_KEY?: string
   GEMINI_MODEL?: string
+  /** Modelo de reserva quando o principal está sobrecarregado; "none" desliga. */
+  GEMINI_FALLBACK_MODEL?: string
   /** Preenchidas pela Vercel (host sem protocolo): URL do deploy e URL fixa da branch. */
   VERCEL_URL?: string
   VERCEL_BRANCH_URL?: string
@@ -32,6 +34,7 @@ export function readEnv(source: Record<string, string | undefined>, opts: { requ
     VAPID_PRIVATE: nonEmpty(source.VAPID_PRIVATE),
     GEMINI_API_KEY: nonEmpty(source.GEMINI_API_KEY),
     GEMINI_MODEL: nonEmpty(source.GEMINI_MODEL),
+    GEMINI_FALLBACK_MODEL: nonEmpty(source.GEMINI_FALLBACK_MODEL),
     VERCEL_URL: nonEmpty(source.VERCEL_URL),
     VERCEL_BRANCH_URL: nonEmpty(source.VERCEL_BRANCH_URL),
   }

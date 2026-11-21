@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.ts'
 import { createDb, LOCAL_PGLITE_DIR } from './db/client.ts'
 import { readEnv } from './env.ts'
-import { createGeminiModel } from './assistant/model.ts'
+import { createGeminiChain } from './assistant/model.ts'
 
 // API local: Neon se houver DATABASE_URL no .env, senão PGlite em .data/pglite (migrations aplicadas).
 try {
@@ -18,7 +18,7 @@ const app = createApp({
   db,
   now: () => new Date(),
   env,
-  assistantModel: env.GEMINI_API_KEY ? createGeminiModel(env.GEMINI_API_KEY, env.GEMINI_MODEL) : undefined,
+  assistantModel: env.GEMINI_API_KEY ? createGeminiChain(env.GEMINI_API_KEY, env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL) : undefined,
   sendPush: async (target, payload) => {
     console.log('[push dev] não enviado:', payload.body, '→', target.endpoint.slice(0, 40))
     return { ok: true }
