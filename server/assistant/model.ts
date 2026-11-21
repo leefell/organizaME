@@ -138,6 +138,8 @@ export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL):
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map(toGemini),
         tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
+        // Gemini 3 raciocina em "high" por padrão: lento demais para um assistente de chat com várias voltas.
+        generationConfig: { thinkingConfig: { thinkingLevel: 'low' } },
       }),
     })
     if (!res.ok) {

@@ -14,7 +14,7 @@ import { isReadTool, readTools, toolDeclarations } from './tools.ts'
 
 export const ASSISTANT_MAX_STEPS = 6
 /** Orçamento do loop inteiro (a função da Vercel tem maxDuration 60 s). */
-export const ASSISTANT_TIMEOUT_MS = 25_000
+export const ASSISTANT_TIMEOUT_MS = 40_000
 export const PROPOSAL_TTL_MS = 10 * 60_000
 
 /** Contexto do sistema: só dados de finanças (nada de auth, tokens, sessões, passkeys ou push). */
