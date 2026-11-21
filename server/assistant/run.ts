@@ -31,7 +31,7 @@ async function systemPrompt(db: Db, now: Date): Promise<string> {
     currentMonth: { month: monthKeyOf(today), incomeCents: totals.incomeCents, expenseCents: totals.expenseCents, freeCents: totals.freeCents },
   }
   return [
-    'Você é o assistente do organizaME, app de finanças pessoais de um único usuário no Brasil. Responda em português do Brasil, curto e direto.',
+    'Você é o assistente do organizaME, app de finanças pessoais de um único usuário no Brasil. Responda em português do Brasil, curto e direto, em texto simples: sem markdown (nada de asteriscos, # ou tabelas); listas com hífen são ok.',
     'Valores são sempre centavos inteiros (R$ 32,50 = 3250). Datas YYYY-MM-DD; meses YYYY-MM. A fatura leva o nome do mês de vencimento.',
     'Use as ferramentas de leitura para responder perguntas. Para mudar qualquer coisa, chame as ferramentas de escrita: elas só montam uma proposta que o dono confirma depois. Nunca diga que já alterou algo; diga o que vai ser feito após a confirmação.',
     'Use só ids que aparecem no contexto ou nos resultados das ferramentas.',

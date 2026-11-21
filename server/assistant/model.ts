@@ -75,10 +75,15 @@ function retryAfterMs(h: string | null): number | null {
 }
 
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
-/** Apelido estável do Flash atual (free tier); troque com GEMINI_MODEL sem mexer no código. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
-/** Modelo mais leve tentado quando o principal responde sobrecarregado (GEMINI_FALLBACK_MODEL; vazio desliga). */
+/**
+ * Medido em 2026-11-21 no free tier: os Flash "cheios" (3.8, flash-latest) davam 503 ou não respondiam,
+ * o 3.5-flash levava ~13 s, e os flash-lite respondiam com ferramentas em ~1 s. Troque com GEMINI_MODEL.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+/** Reserva quando o principal está sobrecarregado (GEMINI_FALLBACK_MODEL; "none" desliga). */
 export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite'
+/** Prazo de uma chamada ao modelo; passou disso, conta como sobrecarga e tenta o próximo. */
+export const GEMINI_CALL_TIMEOUT_MS = 12_000
 
 /**
  * Tenta os modelos em ordem: se um responde sobrecarregado (429/500/503), passa ao próximo na mesma
@@ -130,9 +135,13 @@ export function createGeminiChain(apiKey: string, primary?: string, fallback?: s
 /** Gemini via REST. Não manda nada além do que o loop monta (frase, contexto e resultados de leitura). */
 export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL): AssistantModel {
   return async ({ system, messages, tools, signal }) => {
-    const res = await fetch(`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`, {
+    // Prazo por chamada: modelo sobrecarregado às vezes não responde nada; tratar como 503 e passar a vez.
+    const callSignal = AbortSignal.any([signal, AbortSignal.timeout(GEMINI_CALL_TIMEOUT_MS)])
+    let res: Response
+    try {
+      res = await fetch(`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
-      signal,
+      signal: callSignal,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -141,7 +150,12 @@ export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL):
         // Gemini 3 raciocina em "high" por padrão: lento demais para um assistente de chat com várias voltas.
         generationConfig: { thinkingConfig: { thinkingLevel: 'low' } },
       }),
-    })
+      })
+    } catch (err) {
+      if (signal.aborted) throw err // prazo total do assistente: não é culpa deste modelo
+      console.error(`[assistant] gemini ${model} não respondeu em ${GEMINI_CALL_TIMEOUT_MS} ms`)
+      throw new ModelHttpError(503)
+    }
     if (!res.ok) {
       console.error(`[assistant] gemini ${model} respondeu ${res.status}`)
       throw new ModelHttpError(res.status, retryAfterMs(res.headers.get('retry-after')))

@@ -84,6 +84,21 @@ export async function summarizeAction(db: Db, a: AssistantAction): Promise<strin
     return t ? `"${t.title}" (${formatBRL(t.amountCents)}, ${t.date.split('-').reverse().join('/')})` : 'lançamento'
   }
   const brl = (c: number) => formatBRL(c)
+  /** Campos que o dono precisa ver para confirmar um cadastro (meta, dias do cartão, valor...). */
+  const details = (args: object): string => {
+    const v = args as Record<string, unknown>
+    const out: string[] = []
+    if (v.id && typeof v.name === 'string') out.push(`nome "${v.name}"`)
+    if ('monthlyBudgetCents' in v) out.push(typeof v.monthlyBudgetCents === 'number' ? `meta de ${brl(v.monthlyBudgetCents)} por mês` : 'sem meta')
+    if ('goalCents' in v) out.push(typeof v.goalCents === 'number' ? `meta de ${brl(v.goalCents)}` : 'sem meta')
+    if (typeof v.amountCents === 'number') out.push(`valor ${brl(v.amountCents)}`)
+    if (typeof v.dayOfMonth === 'number') out.push(`todo dia ${v.dayOfMonth}`)
+    if (typeof v.closingDay === 'number') out.push(`fecha dia ${v.closingDay}`)
+    if (typeof v.dueDay === 'number') out.push(`vence dia ${v.dueDay}`)
+    if (typeof v.emoji === 'string') out.push(v.emoji)
+    if (v.archived === true) out.push('arquivar')
+    return out.length ? `: ${out.join(', ')}` : ''
+  }
   switch (a.type) {
     case 'create_transaction': {
       const pmName = await name(paymentMethods, a.args.paymentMethodId)
@@ -110,13 +125,15 @@ export async function summarizeAction(db: Db, a: AssistantAction): Promise<strin
     case 'adjust_statement':
       return `Ajustar a fatura de ${monthName(a.args.month)} do ${await name(paymentMethods, a.args.paymentMethodId, 'cartão')} para ${brl(a.args.targetCents)}`
     case 'upsert_category':
-      return a.args.id ? `Alterar a categoria "${await name(categories, a.args.id)}"` : `Criar a categoria "${a.args.name}"`
+      return (a.args.id ? `Alterar a categoria "${await name(categories, a.args.id)}"` : `Criar a categoria "${a.args.name}"`) + details(a.args)
     case 'upsert_payment_method':
-      return a.args.id ? `Alterar a forma de pagamento "${await name(paymentMethods, a.args.id)}"` : `Criar a forma de pagamento "${a.args.name}"`
+      return (a.args.id ? `Alterar a forma de pagamento "${await name(paymentMethods, a.args.id)}"` : `Criar a forma de pagamento "${a.args.name}"`) + details(a.args)
     case 'upsert_recurrence':
-      return a.args.id ? `Alterar a recorrência "${await name(recurrences, a.args.id)}"` : `Criar a recorrência "${a.args.title}" de ${brl(a.args.amountCents!)} todo dia ${a.args.dayOfMonth}`
+      return a.args.id
+        ? `Alterar a recorrência "${await name(recurrences, a.args.id)}"` + details(a.args)
+        : `Criar a recorrência "${a.args.title}" de ${brl(a.args.amountCents!)} todo dia ${a.args.dayOfMonth}`
     case 'upsert_savings_box':
-      return a.args.id ? `Alterar a caixinha "${await name(savingsBoxes, a.args.id)}"` : `Criar a caixinha "${a.args.name}"`
+      return (a.args.id ? `Alterar a caixinha "${await name(savingsBoxes, a.args.id)}"` : `Criar a caixinha "${a.args.name}"`) + details(a.args)
     case 'set_savings_balance':
       return `Atualizar o saldo da caixinha "${await name(savingsBoxes, a.args.boxId)}" para ${brl(a.args.balanceCents)}`
   }
