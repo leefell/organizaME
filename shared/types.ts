@@ -3,7 +3,7 @@ export type Kind = 'income' | 'expense';
 export type PayKind = 'cash' | 'pix' | 'debit' | 'credit';
 export interface Category { id: string; name: string; color: string; emoji: string; keywords: string[]; monthlyBudgetCents: Cents | null; archivedAt: string | null }
 export interface PaymentMethod { id: string; name: string; kind: PayKind; aliases: string[]; closingDay: number | null; dueDay: number | null; limitCents: Cents | null; archivedAt: string | null }
-export interface Transaction { id: string; clientId: string | null; title: string; amountCents: Cents; kind: Kind; date: ISODate; categoryId: string | null; paymentMethodId: string | null; status: 'paid' | 'pending'; note: string | null; installmentPlanId: string | null; installmentNumber: number | null; installmentCount: number | null; recurrenceId: string | null; recurrenceMonth: MonthKey | null; statementMonth: MonthKey | null; projected?: true; /** Saldo de fatura paga em parte: já contou na competência, não entra em "livres". */ carryover?: true; createdAt: string }
+export interface Transaction { id: string; clientId: string | null; title: string; amountCents: Cents; kind: Kind; date: ISODate; categoryId: string | null; paymentMethodId: string | null; status: 'paid' | 'pending'; note: string | null; installmentPlanId: string | null; installmentNumber: number | null; installmentCount: number | null; recurrenceId: string | null; recurrenceMonth: MonthKey | null; statementMonth: MonthKey | null; projected?: true; /** Ajuste de fatura feito pelo assistente (despesa soma, receita reduz a fatura). */ adjustment?: true; /** Saldo de fatura paga em parte: já contou na competência, não entra em "livres". */ carryover?: true; createdAt: string }
 export interface Recurrence { id: string; title: string; amountCents: Cents; kind: Kind; categoryId: string | null; paymentMethodId: string | null; dayOfMonth: number; startsOn: ISODate; endsOn: ISODate | null; active: boolean }
 export interface Statement { paymentMethodId: string; month: MonthKey; closingDate: ISODate; dueDate: ISODate; totalCents: Cents; status: 'open' | 'closed' | 'paid'; paidAt: string | null; paidCents: Cents | null }
 export interface MonthTotals { incomeCents: Cents; expenseCents: Cents; freeCents: Cents; byCategory: { categoryId: string | null; spentCents: Cents; budgetCents: Cents | null }[] }
@@ -21,3 +21,10 @@ export interface Metrics { pace: { day: number; currentCents: Cents; previousCen
 /** Caixinha de poupança: saldo informado à mão, fora do fluxo do mês (não entra em livres, totais nem métricas). */
 export interface SavingsBox { id: string; name: string; emoji: string; goalCents: Cents | null; balanceCents: Cents; updatedOn: ISODate | null; archivedAt: string | null }
 export interface SavingsOverview { totalCents: Cents; boxes: SavingsBox[]; history: { date: ISODate; totalCents: Cents }[] }
+/** Plano de parcelamento no cartão. `firstDate` = data da 1ª parcela (no cadastro por tabela, dia 1 do mês da compra). */
+export interface InstallmentPlan { id: string; title: string; totalCents: Cents; count: number; firstDate: ISODate; categoryId: string | null; paymentMethodId: string | null }
+/** Uma parcela do plano, em ordem de `number`. */
+export interface InstallmentItem { transactionId: string; number: number; date: ISODate; statementMonth: MonthKey | null; amountCents: Cents; status: 'paid' | 'pending' }
+/** Item de GET /installments. Meses = meses das parcelas (competência), não da fatura. */
+export interface InstallmentSummary { plan: InstallmentPlan; paidCount: number; totalCount: number; remainingCents: Cents; firstMonth: MonthKey; lastMonth: MonthKey; paymentMethodId: string | null; items: InstallmentItem[] }
+export type { AssistantAction, AssistantActionType, AssistantBody, AssistantProposal, AssistantResponse, AssistantApplyResult } from './schemas.ts'

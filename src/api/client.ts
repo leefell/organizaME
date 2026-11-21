@@ -40,6 +40,7 @@ import type {
   Story,
   Transaction,
 } from '@shared/types.ts'
+import type { InstallmentCreate, InstallmentSummary, InstallmentUpdate } from './installments-types.ts'
 import type { SavingsBalanceBody, SavingsBox, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
 /**
@@ -100,6 +101,14 @@ export interface ApiClient {
   deleteTransaction(id: string): Promise<void>
   /** Apaga o plano e todas as parcelas. */
   deleteInstallmentPlan(id: string): Promise<void>
+
+  // Parcelamentos por tabela (só cartão de crédito) ----------------------
+  /** GET /installments */
+  listInstallments(): Promise<InstallmentSummary[]>
+  /** POST /installments: parcelas de faturas já vencidas nascem pagas. */
+  createInstallmentPlan(body: InstallmentCreate): Promise<InstallmentSummary>
+  /** PATCH /installments/:id (título e categoria, vale para todas as parcelas). */
+  updateInstallmentPlan(id: string, body: InstallmentUpdate): Promise<InstallmentSummary>
 
   // Recorrências, mês, faturas ------------------------------------------
   listRecurrences(): Promise<Recurrence[]>

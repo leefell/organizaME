@@ -17,7 +17,10 @@ import type {
   Metrics,
   SavingsBox,
   SavingsOverview,
+  InstallmentPlan,
+  InstallmentSummary,
 } from './types.ts'
+import { countBetweenMonths } from './installments.ts'
 
 // ---------------------------------------------------------------------------
 // Primitivos
@@ -89,6 +92,7 @@ export const transactionSchema = z.object({
   recurrenceMonth: monthKeySchema.nullable(),
   statementMonth: monthKeySchema.nullable(),
   projected: z.literal(true).optional(),
+  adjustment: z.literal(true).optional(),
   carryover: z.literal(true).optional(),
   createdAt: timestampSchema,
 })
@@ -259,6 +263,70 @@ export const savingsBoxUpdateSchema = z.strictObject({
 export const savingsBalanceBodySchema = z.strictObject({
   balanceCents: centsNonNegativeSchema,
   recordedOn: isoDateSchema.optional(),
+})
+
+// ---------------------------------------------------------------------------
+// Parcelamentos por tabela (Fase 6)
+// ---------------------------------------------------------------------------
+
+export const installmentPlanSchema = z.object({
+  id: idSchema,
+  title: titleSchema,
+  totalCents: centsSchema,
+  count: z.int().min(2),
+  firstDate: isoDateSchema,
+  categoryId: idSchema.nullable(),
+  paymentMethodId: idSchema.nullable(),
+})
+/** Item de GET /installments (e resposta de POST/PATCH /installments). */
+export const installmentSummarySchema = z.object({
+  plan: installmentPlanSchema,
+  paidCount: z.int().nonnegative(),
+  totalCount: z.int().min(2),
+  remainingCents: centsNonNegativeSchema,
+  firstMonth: monthKeySchema,
+  lastMonth: monthKeySchema,
+  paymentMethodId: idSchema.nullable(),
+  items: z.array(
+    z.object({
+      transactionId: idSchema,
+      number: z.int().positive(),
+      date: isoDateSchema,
+      statementMonth: monthKeySchema.nullable(),
+      amountCents: centsSchema,
+      status: statusSchema,
+    }),
+  ),
+})
+/**
+ * POST /installments (só cartão de crédito). Exatamente um de `count` ou `lastMonth`; o total de
+ * parcelas fica entre 2 e 99. Cada parcela tem data no dia 1 do seu mês (`firstMonth` = mês da compra).
+ */
+export const installmentCreateSchema = z
+  .strictObject({
+    title: titleSchema,
+    paymentMethodId: idSchema,
+    categoryId: idSchema.nullable().default(null),
+    amountCents: centsSchema,
+    amountMode: z.enum(['total', 'each']),
+    firstMonth: monthKeySchema,
+    count: z.int().min(2).max(99).optional(),
+    lastMonth: monthKeySchema.optional(),
+  })
+  .superRefine((b, ctx) => {
+    if ((b.count === undefined) === (b.lastMonth === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['count'], message: 'Informe o número de parcelas ou o mês da última' })
+      return
+    }
+    if (b.lastMonth !== undefined) {
+      const n = countBetweenMonths(b.firstMonth, b.lastMonth)
+      if (n < 2 || n > 99) ctx.addIssue({ code: 'custom', path: ['lastMonth'], message: 'De 2 a 99 parcelas' })
+    }
+  })
+/** PATCH /installments/:id (aplica também às parcelas). */
+export const installmentUpdateSchema = z.strictObject({
+  title: titleSchema.optional(),
+  categoryId: idSchema.nullable().optional(),
 })
 
 export const errorSchema = z.object({ error: z.string(), details: z.unknown().optional() })
@@ -483,20 +551,20 @@ export const recurrenceCreateSchema = z
   })
   .superRefine(endsAfterStart)
 
+const recurrenceUpdateShape = {
+  title: titleSchema.optional(),
+  amountCents: centsSchema.optional(),
+  kind: kindSchema.optional(),
+  categoryId: idSchema.nullable().optional(),
+  paymentMethodId: idSchema.nullable().optional(),
+  dayOfMonth: dayOfMonthSchema.optional(),
+  startsOn: isoDateSchema.optional(),
+  endsOn: isoDateSchema.nullable().optional(),
+  active: z.boolean().optional(),
+}
+
 /** PATCH /recurrences/:id (o servidor revalida fim >= início sobre o registro mesclado). */
-export const recurrenceUpdateSchema = z
-  .strictObject({
-    title: titleSchema.optional(),
-    amountCents: centsSchema.optional(),
-    kind: kindSchema.optional(),
-    categoryId: idSchema.nullable().optional(),
-    paymentMethodId: idSchema.nullable().optional(),
-    dayOfMonth: dayOfMonthSchema.optional(),
-    startsOn: isoDateSchema.optional(),
-    endsOn: isoDateSchema.nullable().optional(),
-    active: z.boolean().optional(),
-  })
-  .superRefine(endsAfterStart)
+export const recurrenceUpdateSchema = z.strictObject(recurrenceUpdateShape).superRefine(endsAfterStart)
 
 // ---------------------------------------------------------------------------
 // Entradas: tokens, push
@@ -525,6 +593,74 @@ export const pushSubscriptionBodySchema = z.strictObject({
 export const pushUnsubscribeBodySchema = z.strictObject({ endpoint: z.url({ protocol: /^https$/ }) })
 
 // ---------------------------------------------------------------------------
+// Assistente (Fase 6, A11): ferramentas de escrita viram ações propostas; nada grava antes de confirmar.
+// ---------------------------------------------------------------------------
+
+const withId = (msg: string) => (b: { id?: string; [k: string]: unknown }, ctx: z.RefinementCtx, required: string[]) => {
+  if (b.id) return
+  for (const f of required) if (b[f] === undefined) ctx.addIssue({ code: 'custom', path: [f], message: msg })
+}
+const requiredOnCreate = withId('Obrigatório ao criar')
+
+/** Argumentos de cada ferramenta de escrita (o mesmo objeto que o modelo envia na chamada). */
+export const assistantActionArgsSchemas = {
+  create_transaction: transactionCreateSchema.omit({ clientId: true }),
+  update_transaction: transactionUpdateSchema.extend({ id: idSchema }),
+  delete_transaction: z.strictObject({ id: idSchema }),
+  set_transaction_status: z.strictObject({ id: idSchema, status: statusSchema }),
+  create_installment_plan: installmentCreateSchema,
+  delete_installment_plan: z.strictObject({ id: idSchema }),
+  pay_statement: z.strictObject({ paymentMethodId: idSchema, month: monthKeySchema, amountCents: centsSchema.optional() }),
+  /** Valor certo da fatura; a diferença vira um lançamento de ajuste. */
+  adjust_statement: z.strictObject({ paymentMethodId: idSchema, month: monthKeySchema, targetCents: centsNonNegativeSchema }),
+  /** Sem `id` cria (exige name e color); com `id` altera. */
+  upsert_category: categoryUpdateSchema.extend({ id: idSchema.optional() }).superRefine((b, ctx) => requiredOnCreate(b, ctx, ['name', 'color'])),
+  /** Sem `id` cria (exige name e kind); com `id` altera. A regra do crédito é checada sobre o registro final. */
+  upsert_payment_method: paymentMethodUpdateSchema.extend({ id: idSchema.optional() }).superRefine((b, ctx) => requiredOnCreate(b, ctx, ['name', 'kind'])),
+  /** Sem `id` cria (exige title, amountCents, kind, dayOfMonth, startsOn); com `id` altera. */
+  upsert_recurrence: z
+    .strictObject({ id: idSchema.optional(), ...recurrenceUpdateShape })
+    .superRefine(endsAfterStart)
+    .superRefine((b, ctx) => requiredOnCreate(b, ctx, ['title', 'amountCents', 'kind', 'dayOfMonth', 'startsOn'])),
+  /** Sem `id` cria (exige name); com `id` altera. */
+  upsert_savings_box: savingsBoxUpdateSchema.extend({ id: idSchema.optional() }).superRefine((b, ctx) => requiredOnCreate(b, ctx, ['name'])),
+  set_savings_balance: savingsBalanceBodySchema.extend({ boxId: idSchema }),
+} as const
+
+export type AssistantActionType = keyof typeof assistantActionArgsSchemas
+export const assistantActionTypes = Object.keys(assistantActionArgsSchemas) as AssistantActionType[]
+
+/** Uma ação proposta pelo assistente: `type` = nome da ferramenta, `args` = argumentos validados. */
+export type AssistantAction = { [K in AssistantActionType]: { type: K; args: z.output<(typeof assistantActionArgsSchemas)[K]> } }[AssistantActionType]
+
+export const assistantActionSchema = z.discriminatedUnion(
+  'type',
+  assistantActionTypes.map((type) => z.strictObject({ type: z.literal(type), args: assistantActionArgsSchemas[type] })) as unknown as [
+    z.ZodObject<{ type: z.ZodLiteral<string>; args: z.ZodType }>,
+  ],
+) as unknown as z.ZodType<AssistantAction>
+
+/** POST /assistant. `history`: trocas anteriores da sessão (até 6), só texto. */
+export const assistantBodySchema = z.strictObject({
+  message: z.string().trim().min(1, 'Escreva a mensagem').max(1000),
+  history: z.array(z.strictObject({ role: z.enum(['user', 'assistant']), text: z.string().max(4000) })).max(6).optional(),
+})
+
+export const assistantProposalSchema = z.object({
+  id: idSchema,
+  /** Uma linha por ação, gerada pelo servidor (pt-BR, valores em R$). */
+  summary: z.array(z.string()),
+  actions: z.array(assistantActionSchema),
+})
+/** Resposta de POST /assistant: resposta + proposta (ou null); `{ unavailable: true }` sem chave ou se o modelo falhar. */
+export const assistantResponseSchema = z.union([
+  z.object({ reply: z.string(), proposal: assistantProposalSchema.nullable() }),
+  z.object({ unavailable: z.literal(true) }),
+])
+/** Resposta de POST /assistant/proposals/:id/apply (410 vencida, 409 já aplicada, 404 não existe). */
+export const assistantApplyResultSchema = z.object({ summary: z.array(z.string()) })
+
+// ---------------------------------------------------------------------------
 // Tipos inferidos das entradas
 // ---------------------------------------------------------------------------
 
@@ -550,6 +686,12 @@ export type StatementPayBody = z.infer<typeof statementPayBodySchema>
 export type SavingsBoxCreate = z.input<typeof savingsBoxCreateSchema>
 export type SavingsBoxUpdate = z.infer<typeof savingsBoxUpdateSchema>
 export type SavingsBalanceBody = z.infer<typeof savingsBalanceBodySchema>
+export type AssistantBody = z.infer<typeof assistantBodySchema>
+export type AssistantProposal = z.infer<typeof assistantProposalSchema>
+export type AssistantResponse = z.infer<typeof assistantResponseSchema>
+export type AssistantApplyResult = z.infer<typeof assistantApplyResultSchema>
+export type InstallmentCreate = z.input<typeof installmentCreateSchema>
+export type InstallmentUpdate = z.infer<typeof installmentUpdateSchema>
 export type Passkey = z.infer<typeof passkeySchema>
 export type Session = z.infer<typeof sessionSchema>
 export type DeleteResult = z.infer<typeof deleteResultSchema>
@@ -578,4 +720,6 @@ export type SchemaContractChecks = [
   Assert<Equals<z.infer<typeof metricsSchema>, Metrics>>,
   Assert<Equals<z.infer<typeof savingsBoxSchema>, SavingsBox>>,
   Assert<Equals<z.infer<typeof savingsOverviewSchema>, SavingsOverview>>,
+  Assert<Equals<z.infer<typeof installmentPlanSchema>, InstallmentPlan>>,
+  Assert<Equals<z.infer<typeof installmentSummarySchema>, InstallmentSummary>>,
 ]

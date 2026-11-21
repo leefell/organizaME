@@ -8,6 +8,8 @@ import {
   categoryUpdateSchema,
   checkPaymentMethodDays,
   entryBodySchema,
+  installmentCreateSchema,
+  installmentUpdateSchema,
   paymentMethodCreateSchema,
   paymentMethodUpdateSchema,
   recurrenceCreateSchema,
@@ -34,6 +36,7 @@ import type {
   Transaction,
 } from '@shared/types.ts'
 import { ApiError, type ApiClient } from './client.ts'
+import { createInstallmentsMock } from './installments-mock.ts'
 import { createSavingsStore } from './savings-mock.ts'
 import { createSeed, initialStatus, statementMonthFor, type MockSeed } from './seed.ts'
 
@@ -88,6 +91,7 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
   const currentMonth = () => monthKeyOf(today())
   const newId = (p: string) => `${p}-m${++seq}`
   const clone = <T>(v: T): T => structuredClone(v)
+  const installmentStore = createInstallmentsMock({ db, today, nowIso: () => new Date(now()).toISOString(), newId })
 
   async function run<T>(fn: () => T, { auth = true } = {}): Promise<T> {
     if (opts.latencyMs) await new Promise((r) => setTimeout(r, opts.latencyMs))
@@ -524,6 +528,10 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         db.transactions = db.transactions.filter((t) => t.installmentPlanId !== id)
       }),
 
+    listInstallments: () => run(() => installmentStore.list()),
+    createInstallmentPlan: (b) => run(() => installmentStore.create(b)),
+    updateInstallmentPlan: (id, b) => run(() => installmentStore.update(id, b)),
+
     listRecurrences: () => run(() => db.recurrences),
     createRecurrence: (b) =>
       run(() => {
@@ -663,6 +671,8 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
     createRecurrence: ([b]) => [check(recurrenceCreateSchema, b)],
     updateRecurrence: ([id, b]) => [id, check(recurrenceUpdateSchema, b)],
     createToken: ([b]) => [check(tokenCreateSchema, b)],
+    createInstallmentPlan: ([b]) => [check(installmentCreateSchema, b)],
+    updateInstallmentPlan: ([id, b]) => [id, check(installmentUpdateSchema, b)],
   }
   const validated = { ...api } as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
   for (const [name, validate] of Object.entries(validators)) {

@@ -1,7 +1,12 @@
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { OfflineSync } from '@/api/OfflineSync.tsx'
 import { useSession } from '@/api/queries.ts'
 import { useCurrentMonth } from '@/lib/clock.ts'
+import { useMediaQuery } from '@/lib/useMediaQuery.ts'
+
+/** A partir daqui os cinco links cabem em linha; abaixo, Parcelamentos e Ajustes vão para "Mais". */
+const WIDE_NAV_QUERY = '(min-width: 640px)'
 
 const linkClass = (isActive: boolean) =>
   `inline-flex min-h-11 items-center px-2 text-body ${isActive ? 'text-ink font-semibold' : 'text-ink-soft'}`
@@ -16,6 +21,7 @@ export function AppShell() {
   const session = useSession()
   const location = useLocation()
   const month = useCurrentMonth()
+  const wide = useMediaQuery(WIDE_NAV_QUERY)
 
   if (session.data === false) {
     return <Navigate to="/entrar" replace state={{ from: location.pathname + location.search }} />
@@ -25,6 +31,7 @@ export function AppShell() {
   }
 
   const inMonth = location.pathname === '/mes' || location.pathname.startsWith('/mes/')
+  const inMore = ['/parcelamentos', '/ajustes'].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col">
@@ -45,18 +52,88 @@ export function AppShell() {
           <Link to={`/mes/${month}`} className={linkClass(inMonth)} aria-current={inMonth ? 'page' : undefined}>
             Mês
           </Link>
+          {wide && (
+            <NavLink to="/parcelamentos" className={({ isActive }) => linkClass(isActive)}>
+              Parcelamentos
+            </NavLink>
+          )}
           <NavLink to="/caixinhas" className={({ isActive }) => linkClass(isActive)}>
             Caixinhas
           </NavLink>
-          <NavLink to="/ajustes" className={({ isActive }) => linkClass(isActive)}>
-            Ajustes
-          </NavLink>
+          {wide ? (
+            <NavLink to="/ajustes" className={({ isActive }) => linkClass(isActive)}>
+              Ajustes
+            </NavLink>
+          ) : (
+            <MoreMenu active={inMore} key={location.pathname} />
+          )}
         </nav>
       </header>
       <OfflineSync />
       <main id="conteudo" className="flex flex-1 flex-col">
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+/**
+ * "Mais" no celular estreito: Parcelamentos e Ajustes num menu curto.
+ * Fecha com Esc, com toque fora e ao navegar (o `key` do pai remonta).
+ */
+function MoreMenu({ active }: { active: boolean }) {
+  const [open, setOpen] = useState(false)
+  const menuId = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
+    function onPointer(e: PointerEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open])
+
+  const item = ({ isActive }: { isActive: boolean }) =>
+    `flex min-h-11 items-center px-4 text-body ${isActive ? 'text-ink font-semibold' : 'text-ink'} hover:bg-surface-2`
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
+        className={linkClass(active)}
+      >
+        Mais
+      </button>
+      {open && (
+        <ul id={menuId} className="absolute top-full right-0 z-40 mt-1 min-w-48 rounded-btn bg-surface py-1 shadow-float">
+          <li>
+            <NavLink to="/parcelamentos" className={item}>
+              Parcelamentos
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/ajustes" className={item}>
+              Ajustes
+            </NavLink>
+          </li>
+        </ul>
+      )}
     </div>
   )
 }

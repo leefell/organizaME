@@ -1,13 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { APP_TZ, todayIn } from '../../shared/dates.ts'
-import { entryBodySchema, idParamSchema, transactionCreateSchema, transactionUpdateSchema } from '../../shared/schemas.ts'
+import { entryBodySchema, idParamSchema, installmentCreateSchema, installmentUpdateSchema, transactionCreateSchema, transactionUpdateSchema } from '../../shared/schemas.ts'
 import { requireBearer } from '../auth/api-token.ts'
 import { requireSession } from '../auth/session.ts'
 import { categories, installmentPlans, paymentMethods, transactions } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
 import { fail, validate, type Ctx, type HonoEnv } from '../http.ts'
 import { createEntry, learnMemory } from '../services/entries.ts'
+import { createInstallmentPlan, listInstallments, updateInstallmentPlan } from '../services/installments.ts'
 import { isUuid, selectTransactions, toPaymentMethod, toTransaction } from '../services/mappers.ts'
 import { initialStatus, statementMonthFor } from '../services/transactions.ts'
 
@@ -94,6 +95,14 @@ export const transactionRoutes = new Hono<HonoEnv>()
 
 export const installmentRoutes = new Hono<HonoEnv>()
   .use(requireSession)
+  .get('/', async (c) => c.json(await listInstallments(c.get('deps').db)))
+  .post('/', validate('json', installmentCreateSchema), async (c) => {
+    const { db, now } = c.get('deps')
+    return c.json(await createInstallmentPlan(db, c.req.valid('json'), now()), 201)
+  })
+  .patch('/:id', validate('param', idParamSchema), validate('json', installmentUpdateSchema), async (c) =>
+    c.json(await updateInstallmentPlan(c.get('deps').db, c.req.valid('param').id, c.req.valid('json'))),
+  )
   .delete('/:id', validate('param', idParamSchema), async (c) => {
     const { id } = c.req.valid('param')
     if (!isUuid(id)) return fail(c, 404, 'not_found')

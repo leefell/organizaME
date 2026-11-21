@@ -18,6 +18,7 @@ import type { Category, MonthKey, MonthView, ParsedEntry, ParserContext, Transac
 import { useToday } from '@/lib/clock.ts'
 import { useApi } from './api-context.ts'
 import { isApiError } from './client.ts'
+import type { InstallmentCreate, InstallmentUpdate } from './installments-types.ts'
 import type { SavingsBalanceBody, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
 /** Chaves de cache. Tudo que muda dinheiro invalida `month` e `stories`. */
@@ -32,6 +33,7 @@ export const qk = {
   month: (m: MonthKey) => ['month', m] as const,
   metricsAll: ['metrics'] as const,
   savings: ['savings'] as const,
+  installments: ['installments'] as const,
   metrics: (m: MonthKey) => ['metrics', m] as const,
   stories: ['stories'] as const,
   recurrences: ['recurrences'] as const,
@@ -45,6 +47,7 @@ function invalidateMoney(qc: QueryClient) {
     qc.invalidateQueries({ queryKey: qk.months }),
     qc.invalidateQueries({ queryKey: qk.stories }),
     qc.invalidateQueries({ queryKey: ['metrics'] }),
+    qc.invalidateQueries({ queryKey: qk.installments }),
   ])
 }
 
@@ -350,6 +353,29 @@ export function useUnpayStatement() {
 export function useMetrics(month: MonthKey) {
   const api = useApi()
   return useQuery({ queryKey: qk.metrics(month), queryFn: () => api.getMetrics(month) })
+}
+
+// Parcelamentos -----------------------------------------------------------
+
+export function useInstallments() {
+  const api = useApi()
+  return useQuery({ queryKey: qk.installments, queryFn: () => api.listInstallments() })
+}
+
+/** Criar e editar mexem nas faturas e no mês: invalida o dinheiro todo (inclui a lista). */
+export function useCreateInstallmentPlan() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (b: InstallmentCreate) => api.createInstallmentPlan(b), onSettled: () => invalidateMoney(qc) })
+}
+
+export function useUpdateInstallmentPlan() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...b }: InstallmentUpdate & { id: string }) => api.updateInstallmentPlan(id, b),
+    onSettled: () => invalidateMoney(qc),
+  })
 }
 
 // Caixinhas -------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { addMonthsClamped, parseISODate } from './dates.ts'
-import type { Cents, ISODate } from './types.ts'
+import type { Cents, ISODate, MonthKey } from './types.ts'
 
 /**
  * Divide o total em `count` parcelas mensais. A sobra (total mod count) vai para as
@@ -18,4 +18,10 @@ export function splitInstallments(totalCents: Cents, count: number, firstDate: I
     amountCents: base + (i < remainder ? 1 : 0),
     date: addMonthsClamped(firstDate, i, anchor),
   }))
+}
+
+/** Quantos meses de `first` a `last`, contando os dois (2026-08 → 2027-07 = 12). Negativo/zero se `last` vem antes. */
+export function countBetweenMonths(first: MonthKey, last: MonthKey): number {
+  const n = (k: MonthKey) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7))
+  return n(last) - n(first) + 1
 }
