@@ -3,6 +3,7 @@ import { validator } from 'hono/validator'
 import type { z } from 'zod'
 import type { AppEnv } from './env.ts'
 import type { Db } from './db/types.ts'
+import type { AssistantModel } from './assistant/model.ts'
 
 export interface PushTarget {
   endpoint: string
@@ -21,6 +22,8 @@ export interface AppDeps {
   db: Db
   now: () => Date
   env: AppEnv
+  /** Modelo do assistente (Gemini em produção; roteiro falso nos testes). Ausente = assistente desligado. */
+  assistantModel?: AssistantModel
   /** Custo do bcrypt (padrão 12; os testes usam 4). */
   passwordCost?: number
 }
@@ -37,7 +40,7 @@ export type HonoEnv = {
 export type Ctx = Context<HonoEnv>
 
 /** Corpo de erro padrão do contrato: `{ error, details? }`. */
-export function fail(c: Context, status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503, error: string, details?: unknown) {
+export function fail(c: Context, status: 400 | 401 | 403 | 404 | 409 | 410 | 422 | 429 | 500 | 503, error: string, details?: unknown) {
   return c.json(details === undefined ? { error } : { error, details }, status)
 }
 

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  jsonb,
   check,
   date,
   index,
@@ -126,6 +127,8 @@ export const transactions = pgTable(
     statementMonth: monthKey('statement_month'),
     /** Saldo de fatura paga em parte: já contou na competência, não entra em "livres". */
     carryover: boolean('carryover').notNull().default(false),
+    /** Ajuste de fatura (assistente): despesa soma na fatura, receita reduz. Conta nos totais do mês. */
+    adjustment: boolean('adjustment').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -198,6 +201,16 @@ export const savingsSnapshots = pgTable(
   },
   (t) => [check('savings_snapshots_balance_nonneg', sql`${t.balanceCents} >= 0`), unique('savings_snapshots_box_day').on(t.boxId, t.recordedOn)],
 )
+
+/** Proposta do assistente: ações validadas que só gravam depois de o dono confirmar (uso único, 10 min). */
+export const assistantProposals = pgTable('assistant_proposals', {
+  id: id(),
+  actions: jsonb('actions').notNull(),
+  summary: jsonb('summary').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  appliedAt: ts('applied_at'),
+  createdAt: createdAt(),
+})
 
 export const parserMemory = pgTable(
   'parser_memory',

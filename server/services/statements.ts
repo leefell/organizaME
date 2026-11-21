@@ -3,7 +3,7 @@ import { addMonthsToKey, APP_TZ, monthName, todayIn } from '../../shared/dates.t
 import type { MonthKey, Statement } from '../../shared/types.ts'
 import { paymentMethods, statementPayments, transactions } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
-import { DomainError } from './entries.ts'
+import { DomainError } from './errors.ts'
 import { statementDates, statementsFor } from './month-view.ts'
 
 async function current(db: Db, paymentMethodId: string, month: MonthKey, now: Date): Promise<Statement | undefined> {

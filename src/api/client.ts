@@ -40,6 +40,7 @@ import type {
   Story,
   Transaction,
 } from '@shared/types.ts'
+import type { AssistantApplyResult, AssistantBody, AssistantResponse } from '@shared/types.ts'
 import type { InstallmentCreate, InstallmentSummary, InstallmentUpdate } from './installments-types.ts'
 import type { SavingsBalanceBody, SavingsBox, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
@@ -101,6 +102,12 @@ export interface ApiClient {
   deleteTransaction(id: string): Promise<void>
   /** Apaga o plano e todas as parcelas. */
   deleteInstallmentPlan(id: string): Promise<void>
+
+  // Assistente (só escreve depois de o dono confirmar a proposta) -------
+  /** POST /assistant → resposta e, se for pedido de escrita, uma proposta; `{ unavailable: true }` sem chave. 429 rate_limited. */
+  askAssistant(body: AssistantBody): Promise<AssistantResponse>
+  /** POST /assistant/proposals/:id/apply → resumo do que mudou. 410 expired, 409 already_applied, 404 not_found. */
+  applyAssistantProposal(id: string): Promise<AssistantApplyResult>
 
   // Parcelamentos por tabela (só cartão de crédito) ----------------------
   /** GET /installments */

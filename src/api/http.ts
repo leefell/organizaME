@@ -78,6 +78,8 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
     updateTransaction: (x, b) => json('PATCH', `/transactions/${id(x)}`, b),
     deleteTransaction: (x) => empty('DELETE', `/transactions/${id(x)}`),
     deleteInstallmentPlan: (x) => empty('DELETE', `/installments/${id(x)}`),
+    askAssistant: (b) => json('POST', '/assistant', b),
+    applyAssistantProposal: (x) => json('POST', `/assistant/proposals/${id(x)}/apply`),
     listInstallments: () => json('GET', '/installments'),
     createInstallmentPlan: (b) => json('POST', '/installments', b),
     updateInstallmentPlan: (x, b) => json('PATCH', `/installments/${id(x)}`, b),

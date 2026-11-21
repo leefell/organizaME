@@ -99,7 +99,10 @@ export function statementDates(month: MonthKey, closingDay: number, dueDay: numb
   return { closingDate: dateIn(addMonthsToKey(month, -1), closingDay), dueDate: dateIn(month, dueDay) }
 }
 
-/** Faturas que vencem em `month`, por cartão: open até o fechamento, closed depois, paid com tudo pago. */
+/**
+ * Faturas que vencem em `month`, por cartão: open até o fechamento, closed depois, paid com tudo pago.
+ * Total = despesas − créditos de ajuste (receita com `adjustment`), nunca abaixo de zero.
+ */
 export async function statementsFor(db: Db, month: MonthKey, today: ISODate, extra: Transaction[] = []): Promise<Statement[]> {
   const [pms, rows, payments] = await Promise.all([
     db.select().from(paymentMethods).where(eq(paymentMethods.kind, 'credit')),
@@ -108,7 +111,7 @@ export async function statementsFor(db: Db, month: MonthKey, today: ISODate, ext
   ])
   const txs = [...rows.map(toTransaction), ...extra.filter((t) => t.statementMonth === month)]
   return pms.flatMap((pm) => {
-    const items = txs.filter((t) => t.paymentMethodId === pm.id && t.kind === 'expense')
+    const items = txs.filter((t) => t.paymentMethodId === pm.id && (t.kind === 'expense' || t.adjustment))
     if (items.length === 0 || pm.closingDay === null || pm.dueDay === null) return []
     const { closingDate, dueDate } = statementDates(month, pm.closingDay, pm.dueDay)
     const status: Statement['status'] = items.every((t) => t.status === 'paid') ? 'paid' : today <= closingDate ? 'open' : 'closed'
@@ -118,7 +121,7 @@ export async function statementsFor(db: Db, month: MonthKey, today: ISODate, ext
       month,
       closingDate,
       dueDate,
-      totalCents: items.reduce((s, t) => s + t.amountCents, 0),
+      totalCents: Math.max(0, items.reduce((s, t) => s + (t.kind === 'expense' ? t.amountCents : -t.amountCents), 0)),
       status,
       paidAt: payment ? payment.paidAt.toISOString() : null,
       paidCents: payment ? payment.paidCents : null,

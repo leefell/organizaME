@@ -1,26 +1,19 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { APP_TZ, monthKeyOf, todayIn } from '../../shared/dates.ts'
 import { splitInstallments } from '../../shared/installments.ts'
 import { MAX_CENTS } from '../../shared/money.ts'
-import { parseEntry, tokenize } from '../../shared/parser/index.ts'
+import { parseEntry } from '../../shared/parser/index.ts'
 import type { Category, EntryOverrides, EntryResult, Transaction } from '../../shared/types.ts'
-import { installmentPlans, parserMemory, transactions } from '../db/schema.ts'
+import { installmentPlans, transactions } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
 import { loadParserContext } from './context.ts'
 import { getMonthView } from './month-view.ts'
 import { selectTransactions, toTransaction } from './mappers.ts'
-import { initialStatus, statementMonthFor } from './transactions.ts'
+import { initialStatus, learnMemory, statementMonthFor } from './transactions.ts'
+export { learnMemory }
+import { DomainError } from './errors.ts'
 
-/** Erro de regra de negócio com o código do contrato (`{ error }`). */
-export class DomainError extends Error {
-  readonly status: 404 | 409 | 422
-  readonly code: string
-  constructor(status: 404 | 409 | 422, code: string) {
-    super(code)
-    this.status = status
-    this.code = code
-  }
-}
+export { DomainError }
 
 export interface EntryInput {
   text: string
@@ -118,16 +111,6 @@ export async function createEntry(db: Db, input: EntryInput, now: Date): Promise
     }
     throw err
   }
-}
-
-/** Cada palavra do título conta +1 para a categoria confirmada. */
-export async function learnMemory(db: Db, title: string, categoryId: string): Promise<void> {
-  const tokens = [...new Set(tokenize(title))]
-  if (tokens.length === 0) return
-  await db
-    .insert(parserMemory)
-    .values(tokens.map((token) => ({ token, categoryId, hits: 1 })))
-    .onConflictDoUpdate({ target: [parserMemory.token, parserMemory.categoryId], set: { hits: sql`${parserMemory.hits} + 1` } })
 }
 
 async function findByClientId(db: Db, clientId: string): Promise<Transaction[] | null> {

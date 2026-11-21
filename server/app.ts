@@ -8,9 +8,10 @@ import { setupRoutes } from './routes/setup.ts'
 import { tokenRoutes } from './routes/tokens.ts'
 import { categoryRoutes, parserContextRoutes, paymentMethodRoutes, settingsRoutes } from './routes/catalog.ts'
 import { botEntryRoutes, entryRoutes, installmentRoutes, transactionRoutes } from './routes/transactions.ts'
-import { DomainError } from './services/entries.ts'
+import { DomainError } from './services/errors.ts'
 import { metricRoutes, monthRoutes, recurrenceRoutes, statementRoutes } from './routes/months.ts'
 import { savingsRoutes } from './routes/savings.ts'
+import { assistantRoutes } from './routes/assistant.ts'
 import { cronRoutes, exportRoutes, pushRoutes, storyRoutes } from './routes/extras.ts'
 import { SECURITY_HEADERS } from './security.ts'
 
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps): Hono<HonoEnv> {
   app.route('/statements', statementRoutes)
   app.route('/metrics', metricRoutes)
   app.route('/savings', savingsRoutes)
+  app.route('/assistant', assistantRoutes)
   app.route('/stories', storyRoutes)
   app.route('/push', pushRoutes)
   app.route('/export.csv', exportRoutes)

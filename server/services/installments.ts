@@ -7,7 +7,7 @@ import { statementFor } from '../../shared/statement.ts'
 import type { InstallmentSummary } from '../../shared/types.ts'
 import { categories, installmentPlans, paymentMethods, transactions } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
-import { DomainError } from './entries.ts'
+import { DomainError } from './errors.ts'
 import { isUuid, toPaymentMethod } from './mappers.ts'
 
 type PlanRow = typeof installmentPlans.$inferSelect

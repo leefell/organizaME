@@ -14,7 +14,7 @@ import type {
   TransactionCreate,
   TransactionUpdate,
 } from '@shared/schemas.ts'
-import type { Category, MonthKey, MonthView, ParsedEntry, ParserContext, Transaction } from '@shared/types.ts'
+import type { AssistantBody, Category, MonthKey, MonthView, ParsedEntry, ParserContext, Transaction } from '@shared/types.ts'
 import { useToday } from '@/lib/clock.ts'
 import { useApi } from './api-context.ts'
 import { isApiError } from './client.ts'
@@ -353,6 +353,20 @@ export function useUnpayStatement() {
 export function useMetrics(month: MonthKey) {
   const api = useApi()
   return useQuery({ queryKey: qk.metrics(month), queryFn: () => api.getMetrics(month) })
+}
+
+// Assistente --------------------------------------------------------------
+
+export function useAskAssistant() {
+  const api = useApi()
+  return useMutation({ mutationFn: (b: AssistantBody) => api.askAssistant(b) })
+}
+
+/** Aplicar uma proposta pode mexer em qualquer coisa (lançamentos, faturas, cadastros, caixinhas): recarrega tudo. */
+export function useApplyProposal() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (id: string) => api.applyAssistantProposal(id), onSettled: () => qc.invalidateQueries() })
 }
 
 // Parcelamentos -----------------------------------------------------------

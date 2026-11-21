@@ -1,10 +1,13 @@
 import { motion } from 'motion/react'
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { parseEntry } from '@shared/parser/index.ts'
+import { needsAssistant, parseEntry } from '@shared/parser/index.ts'
+import { words } from '@shared/parser/normalize.ts'
 import type { EntryOverrides, ParsedEntry } from '@shared/types.ts'
-import { useParserContext } from '@/api/queries.ts'
+import { isApiError } from '@/api/client.ts'
+import { useApplyProposal, useAskAssistant, useParserContext } from '@/api/queries.ts'
 import { useToday } from '@/lib/clock.ts'
 import { TAP_SCALE, useSpring } from '@/motion/springs.ts'
+import { AssistantThread, type ThreadItem } from './AssistantThread.tsx'
 import { readDraft, writeDraft } from './draft.ts'
 import { EntrySheet } from './EntrySheet.tsx'
 import { effectiveEntry, type EntryExtras } from './entry.ts'
@@ -22,6 +25,15 @@ export interface SendInput {
 export type SendOutcome = 'ok' | 'missing_amount' | 'no_credit_card' | 'amount_too_large' | 'installment_too_small' | 'offline' | 'error'
 
 const newClientId = () => crypto.randomUUID()
+
+/** Trocas mandadas ao assistente como contexto (o servidor aceita até 6). */
+const HISTORY_LIMIT = 6
+
+const APPLY_ERRORS: Record<number, string> = {
+  410: 'Essa proposta venceu (vale 10 minutos). Peça de novo.',
+  409: 'Essa proposta já foi aplicada.',
+  404: 'Essa proposta não existe mais. Peça de novo.',
+}
 
 const ERRORS: Record<Exclude<SendOutcome, 'ok'>, string> = {
   missing_amount: 'Faltou o valor. Ex.: 32 almoço',
@@ -51,6 +63,13 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
   const inputRef = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const sendSpring = useSpring('bouncy')
+  const ask = useAskAssistant()
+  const applyProposal = useApplyProposal()
+  const [thread, setThread] = useState<ThreadItem[]>([])
+  const [thinking, setThinking] = useState<string | null>(null)
+  /** O servidor disse `unavailable`: o resto da sessão vai direto pelo leitor simples. */
+  const [assistantOff, setAssistantOff] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     textRef.current = text
@@ -75,36 +94,29 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
   )
   const entry = parsed ? effectiveEntry(parsed, overrides) : null
   const missingAmount = !!text.trim() && !!parsed && entry?.amountCents === null
-  const canSend = !!text.trim() && !missingAmount
-  const hint = missingAmount ? ERRORS.missing_amount : error ? ERRORS[error] : null
+  const toAssistant = !assistantOff && !!parsed && needsAssistant(text, parsed)
+  // Sem valor só segue se parecer um pedido ao assistente (pergunta, comando ou frase de 3+ palavras):
+  // "almoço" sozinho continua bloqueado com a dica do que falta.
+  const looksLikeRequest =
+    !!parsed && (needsAssistant(text, { ...parsed, amountCents: 1, confidence: 'high' }) || words(text).length >= 3)
+  const blocked = missingAmount && (assistantOff || !looksLikeRequest)
+  const busy = thinking !== null
+  const canSend = !!text.trim() && !blocked && !busy
+  const hint = blocked ? ERRORS.missing_amount : error ? ERRORS[error] : (notice ?? (toAssistant && !busy ? 'Enter manda para o assistente' : null))
 
   function change(value: string) {
     setText(value)
     writeDraft(value)
     setError(null)
+    setNotice(null)
     if (!value.trim()) {
       setOverrides({})
       setExtras({})
     }
   }
 
-  async function send() {
-    if (!canSend) return
-    const sent: SendInput = { text: text.trim(), clientId, overrides, parsed, extras }
-    // Limpa o campo e entrega o lançamento no mesmo evento (a ficha voa para a lista).
-    setText('')
-    setOverrides({})
-    setExtras({})
-    setClientId(newClientId())
-    setSheet(null)
-    setError(null)
-    const outcome = await onSend(sent)
-    if (outcome === 'ok') {
-      // Só apaga o rascunho se nada novo foi digitado enquanto salvava.
-      writeDraft(textRef.current)
-      return
-    }
-    // Falhou: o texto volta ao campo, com o mesmo clientId (reenviar não duplica).
+  /** Devolve o texto ao campo (com o mesmo clientId) quando o envio falha. */
+  function restore(sent: SendInput, outcome: Exclude<SendOutcome, 'ok'>) {
     if (!textRef.current) {
       setText(sent.text)
       setOverrides(sent.overrides)
@@ -112,6 +124,91 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
       setClientId(sent.clientId)
     }
     setError(outcome)
+  }
+
+  /** Leitor simples: salva num passo só. */
+  async function sendSimple(sent: SendInput) {
+    const outcome = await onSend(sent)
+    if (outcome === 'ok') {
+      // Só apaga o rascunho se nada novo foi digitado enquanto salvava.
+      writeDraft(textRef.current)
+      return
+    }
+    restore(sent, outcome)
+  }
+
+  /** Assistente: pergunta ou pedido. Nada é escrito sem "Confirmar". */
+  async function sendToAssistant(sent: SendInput) {
+    const history = thread
+      .slice(-HISTORY_LIMIT)
+      .map((m) => ({ role: m.role, text: m.text }))
+    setThinking(sent.text)
+    try {
+      const res = await ask.mutateAsync({ message: sent.text, ...(history.length ? { history } : {}) })
+      if ('unavailable' in res) {
+        setAssistantOff(true)
+        setNotice('Assistente desligado')
+        if (sent.parsed?.amountCents == null && sent.overrides.amountCents === undefined) {
+          restore(sent, 'missing_amount')
+          return
+        }
+        await sendSimple(sent)
+        return
+      }
+      setThread((t) => [
+        ...t,
+        { id: `u-${sent.clientId}`, role: 'user', text: sent.text },
+        { id: `a-${sent.clientId}`, role: 'assistant', text: res.reply, proposal: res.proposal, state: 'open' },
+      ])
+      writeDraft(textRef.current)
+    } catch (e) {
+      if (isApiError(e, 429)) {
+        restore(sent, 'error')
+        setError(null)
+        setNotice('Muitas mensagens ao assistente nesta hora. Tente mais tarde.')
+        return
+      }
+      restore(sent, isApiError(e, 0) ? 'offline' : 'error')
+    } finally {
+      setThinking(null)
+    }
+  }
+
+  function setItem(id: string, patch: Partial<Extract<ThreadItem, { role: 'assistant' }>>) {
+    setThread((t) => t.map((m) => (m.id === id && m.role === 'assistant' ? { ...m, ...patch } : m)))
+  }
+
+  function confirm(id: string) {
+    const item = thread.find((m) => m.id === id)
+    if (!item || item.role !== 'assistant' || !item.proposal) return
+    setItem(id, { state: 'applying', error: undefined })
+    applyProposal.mutate(item.proposal.id, {
+      onSuccess: (r) => setItem(id, { state: 'applied', result: r.summary }),
+      onError: (e) => {
+        const status = isApiError(e) ? e.status : 0
+        const settled = status === 409
+        setItem(id, {
+          state: settled ? 'applied' : 'failed',
+          error: APPLY_ERRORS[status] ?? 'Não deu para aplicar. Nada foi alterado; tente de novo.',
+        })
+      },
+    })
+  }
+
+  async function send() {
+    if (!canSend) return
+    const sent: SendInput = { text: text.trim(), clientId, overrides, parsed, extras }
+    const viaAssistant = toAssistant
+    // Limpa o campo e entrega o lançamento no mesmo evento (a ficha voa para a lista).
+    setText('')
+    setOverrides({})
+    setExtras({})
+    setClientId(newClientId())
+    setSheet(null)
+    setError(null)
+    setNotice(null)
+    if (viaAssistant) await sendToAssistant(sent)
+    else await sendSimple(sent)
   }
 
   function onSubmit(e: FormEvent) {
@@ -122,7 +219,16 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30">
       <div className="pointer-events-auto mx-auto w-full max-w-xl bg-gradient-to-t from-bg from-70% to-transparent px-gutter pt-6 pb-[max(env(safe-area-inset-bottom),12px)]">
-        {entry && ctx.data && (
+        {(thread.length > 0 || busy) && (
+          <AssistantThread
+            items={thread}
+            thinking={thinking}
+            onConfirm={confirm}
+            onCancel={(id) => setItem(id, { state: 'cancelled', error: undefined })}
+            onClose={() => setThread([])}
+          />
+        )}
+        {entry && ctx.data && !toAssistant && (
           <PreviewChips
             entry={entry}
             clientId={clientId}
@@ -133,7 +239,7 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
             onPickCategory={(id) => setOverrides((o) => ({ ...o, categoryId: id }))}
           />
         )}
-        <p id={hintId} aria-live="polite" className="min-h-0 px-1 text-caption text-accent-ink empty:hidden">
+        <p id={hintId} aria-live="polite" className={`min-h-0 px-1 text-caption empty:hidden ${blocked || error ? 'text-accent-ink' : 'text-ink-soft'}`}>
           {hint}
         </p>
         <form onSubmit={onSubmit} className="mt-2 flex items-center gap-2 rounded-pill bg-surface p-1.5 pl-5 shadow-float">

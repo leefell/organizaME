@@ -66,6 +66,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
   recurrenceId: r.recurrenceId,
   recurrenceMonth: r.recurrenceMonth,
   statementMonth: r.statementMonth,
+  ...(r.adjustment ? { adjustment: true as const } : {}),
   ...(r.carryover ? { carryover: true as const } : {}),
   createdAt: r.createdAt.toISOString(),
 })

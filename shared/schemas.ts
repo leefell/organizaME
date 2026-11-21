@@ -596,11 +596,11 @@ export const pushUnsubscribeBodySchema = z.strictObject({ endpoint: z.url({ prot
 // Assistente (Fase 6, A11): ferramentas de escrita viram ações propostas; nada grava antes de confirmar.
 // ---------------------------------------------------------------------------
 
-const withId = (msg: string) => (b: { id?: string; [k: string]: unknown }, ctx: z.RefinementCtx, required: string[]) => {
+/** Sem `id` a ação cria: os campos de `required` passam a ser obrigatórios. */
+function requiredOnCreate(b: { id?: string }, ctx: z.RefinementCtx, required: string[]): void {
   if (b.id) return
-  for (const f of required) if (b[f] === undefined) ctx.addIssue({ code: 'custom', path: [f], message: msg })
+  for (const f of required) if ((b as Record<string, unknown>)[f] === undefined) ctx.addIssue({ code: 'custom', path: [f], message: 'Obrigatório ao criar' })
 }
-const requiredOnCreate = withId('Obrigatório ao criar')
 
 /** Argumentos de cada ferramenta de escrita (o mesmo objeto que o modelo envia na chamada). */
 export const assistantActionArgsSchemas = {

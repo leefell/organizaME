@@ -1,7 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { APP_TZ, todayIn } from '../../shared/dates.ts'
-import { computeSavingsOverview } from '../../shared/savings.ts'
 import { idParamSchema, savingsBalanceBodySchema, savingsBoxCreateSchema, savingsBoxUpdateSchema } from '../../shared/schemas.ts'
 import type { SavingsBox } from '../../shared/types.ts'
 import { requireSession } from '../auth/session.ts'
@@ -9,14 +8,7 @@ import { savingsBoxes, savingsSnapshots } from '../db/schema.ts'
 import type { Db } from '../db/types.ts'
 import { fail, validate, type HonoEnv } from '../http.ts'
 import { isUuid } from '../services/mappers.ts'
-
-async function overview(db: Db) {
-  const [boxes, snapshots] = await Promise.all([db.select().from(savingsBoxes), db.select().from(savingsSnapshots)])
-  return computeSavingsOverview(
-    boxes.map((b) => ({ ...b, archivedAt: b.archivedAt ? b.archivedAt.toISOString() : null })),
-    snapshots,
-  )
-}
+import { savingsOverview as overview } from '../services/savings.ts'
 
 async function boxById(db: Db, id: string): Promise<SavingsBox | undefined> {
   return (await overview(db)).boxes.find((b) => b.id === id)

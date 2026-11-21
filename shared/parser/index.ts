@@ -110,3 +110,20 @@ function buildTitle(toks: Tok[]): string {
 }
 
 const normalizeWord = (w: string) => toTokens(w)[0]?.norm ?? ''
+
+/** Verbos de comando e palavras de pergunta que levam a frase direto ao assistente (sem acento, minúsculas). */
+const ASSISTANT_STARTS = ['ajusta', 'ajuste', 'muda', 'mude', 'apaga', 'apague', 'exclui', 'exclua', 'paga', 'pague', 'marca', 'marque', 'cria', 'crie', 'quanto', 'quanta', 'qual', 'quais', 'o que', 'quando']
+
+/**
+ * A frase vai para o assistente quando o leitor simples não entendeu (sem valor ou ≥ 4 palavras
+ * sobrando no título) ou quando é um comando/pergunta. Sem palpite de categoria NÃO basta: salva
+ * direto sem categoria (lançar num passo só).
+ */
+export function needsAssistant(text: string, parsed: ParsedEntry): boolean {
+  const t = toTokens(text).map((x) => x.norm).join(' ')
+  if (!t) return false
+  if (text.trim().endsWith('?')) return true
+  if (ASSISTANT_STARTS.some((w) => t === w || t.startsWith(`${w} `))) return true
+  if (parsed.amountCents === null) return true
+  return words(parsed.title).filter((w) => !STOPWORDS.has(w)).length >= 4
+}

@@ -42,6 +42,8 @@ Primeiro acesso: abra `/configurar`, informe o `SETUP_TOKEN` e defina a senha. D
 | `VITE_RP_ID` | mesmo valor de `RP_ID`, lido pelo front no build; fora desse domínio a interface esconde a passkey |
 | `ORIGIN` | origem pública (ex.: `https://organizame.vercel.app`); usada no WebAuthn e na checagem de Origin |
 | `VAPID_PUBLIC`, `VAPID_PRIVATE` | Web Push (`npx web-push generate-vapid-keys`) |
+| `GEMINI_API_KEY` | assistente no campo de lançamento (Google AI Studio, free tier). Sem ela, `POST /api/assistant` responde `{ unavailable: true }` e o app segue só com o leitor simples. **Atenção:** no free tier o Google pode usar o conteúdo enviado (frases, nomes de categorias e cartões, totais do mês) para melhorar os modelos. |
+| `GEMINI_MODEL` | opcional; padrão `gemini-3.8-flash` |
 
 ## Deploy (Vercel + Neon)
 

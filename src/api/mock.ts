@@ -20,10 +20,11 @@ import {
   transactionUpdateSchema,
 } from '@shared/schemas.ts'
 import type { z } from 'zod'
-import type { ApiToken, Passkey, Session, TokenCreated } from '@shared/schemas.ts'
+import type { ApiToken, CategoryCreate, Passkey, PaymentMethodCreate, RecurrenceCreate, SavingsBoxCreate, Session, TokenCreated } from '@shared/schemas.ts'
 import { statementFor } from '@shared/statement.ts'
 import { buildStories } from '@shared/stories.ts'
 import type {
+  AssistantAction,
   EntryResult,
   ISODate,
   Metrics,
@@ -36,6 +37,7 @@ import type {
   Transaction,
 } from '@shared/types.ts'
 import { ApiError, type ApiClient } from './client.ts'
+import { createAssistantMock } from './assistant-mock.ts'
 import { createInstallmentsMock } from './installments-mock.ts'
 import { createSavingsStore } from './savings-mock.ts'
 import { createSeed, initialStatus, statementMonthFor, type MockSeed } from './seed.ts'
@@ -173,11 +175,12 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
 
   function statementOf(card: PaymentMethod, month: MonthKey, pool: Transaction[]): Statement | null {
     if (card.kind !== 'credit' || card.closingDay === null || card.dueDay === null) return null
-    const txs = pool.filter((t) => t.paymentMethodId === card.id && t.statementMonth === month && t.kind === 'expense')
+    // Despesas somam; crédito de ajuste (receita com adjustment) reduz a fatura.
+    const txs = pool.filter((t) => t.paymentMethodId === card.id && t.statementMonth === month && (t.kind === 'expense' || t.adjustment))
     if (txs.length === 0) return null
     const dates = statementDates(card, month)
     if (!dates) return null
-    const totalCents = txs.reduce((s, t) => s + t.amountCents, 0)
+    const totalCents = txs.reduce((s, t) => s + (t.kind === 'expense' ? t.amountCents : -t.amountCents), 0)
     const status: Statement['status'] = txs.every((t) => t.status === 'paid')
       ? 'paid'
       : today() > dates.closingDate
@@ -383,6 +386,107 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
     return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
   }
 
+  // Assistente (F10b) -----------------------------------------------------
+
+  /** adjust_statement: a diferença para o valor certo vira um lançamento de ajuste na fatura. */
+  function adjustStatement({ paymentMethodId, month, targetCents }: { paymentMethodId: string; month: MonthKey; targetCents: number }) {
+    const card = pm(paymentMethodId)
+    if (!card) throw notFound()
+    materialize()
+    const current = statementOf(card, month, db.transactions)?.totalCents ?? 0
+    const diff = targetCents - current
+    if (diff === 0) return
+    db.transactions.push({
+      id: newId('tx'),
+      clientId: null,
+      title: `Ajuste da fatura de ${monthName(month)}`,
+      amountCents: Math.abs(diff),
+      kind: diff > 0 ? 'expense' : 'income',
+      date: today(),
+      categoryId: null,
+      paymentMethodId: card.id,
+      status: 'pending',
+      note: null,
+      installmentPlanId: null,
+      installmentNumber: null,
+      installmentCount: null,
+      recurrenceId: null,
+      recurrenceMonth: null,
+      statementMonth: month,
+      adjustment: true,
+      createdAt: new Date(now()).toISOString(),
+    })
+  }
+
+  async function runAction(a: AssistantAction): Promise<void> {
+    switch (a.type) {
+      case 'create_transaction':
+        await api.createTransaction(a.args)
+        return
+      case 'update_transaction': {
+        const { id, ...b } = a.args
+        await api.updateTransaction(id, b)
+        return
+      }
+      case 'delete_transaction':
+        await api.deleteTransaction(a.args.id)
+        return
+      case 'set_transaction_status':
+        await api.updateTransaction(a.args.id, { status: a.args.status })
+        return
+      case 'create_installment_plan':
+        await api.createInstallmentPlan(a.args)
+        return
+      case 'delete_installment_plan':
+        await api.deleteInstallmentPlan(a.args.id)
+        return
+      case 'pay_statement': {
+        const { paymentMethodId, month, amountCents } = a.args
+        await api.payStatement(paymentMethodId, month, amountCents === undefined ? undefined : { amountCents })
+        return
+      }
+      case 'adjust_statement':
+        await run(() => adjustStatement(a.args))
+        return
+      case 'upsert_category': {
+        const { id, ...b } = a.args
+        await (id ? api.updateCategory(id, b) : api.createCategory(b as CategoryCreate))
+        return
+      }
+      case 'upsert_payment_method': {
+        const { id, ...b } = a.args
+        await (id ? api.updatePaymentMethod(id, b) : api.createPaymentMethod(b as PaymentMethodCreate))
+        return
+      }
+      case 'upsert_recurrence': {
+        const { id, ...b } = a.args
+        await (id ? api.updateRecurrence(id, b) : api.createRecurrence(b as RecurrenceCreate))
+        return
+      }
+      case 'upsert_savings_box': {
+        const { id, ...b } = a.args
+        await (id ? api.updateSavingsBox(id, b) : api.createSavingsBox(b as SavingsBoxCreate))
+        return
+      }
+      case 'set_savings_balance': {
+        const { boxId, ...b } = a.args
+        await api.setSavingsBalance(boxId, b)
+        return
+      }
+    }
+  }
+
+  const assistant = createAssistantMock({
+    today,
+    nowMs: () => new Date(now()).getTime(),
+    newId,
+    parserContext,
+    monthView,
+    statementTotal: (card, month) => monthView(month).statements.find((s) => s.paymentMethodId === card.id)?.totalCents ?? 0,
+    currentStatementMonth: (card) => statementMonthFor(today(), card),
+    runAction,
+  })
+
   const api: ApiClient = {
     setupStatus: () => run(() => ({ needsSetup: false }), { auth: false }),
     setup: () => run(() => { throw new ApiError(403, 'already_configured') }, { auth: false }),
@@ -528,6 +632,11 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         db.transactions = db.transactions.filter((t) => t.installmentPlanId !== id)
       }),
 
+    askAssistant: (b) => run(() => assistant.respond(b)),
+    applyAssistantProposal: async (id) => {
+      await run(() => undefined)
+      return clone(await assistant.apply(id))
+    },
     listInstallments: () => run(() => installmentStore.list()),
     createInstallmentPlan: (b) => run(() => installmentStore.create(b)),
     updateInstallmentPlan: (id, b) => run(() => installmentStore.update(id, b)),
