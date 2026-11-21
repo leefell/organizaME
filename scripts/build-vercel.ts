@@ -32,7 +32,7 @@ await esbuild({
 })
 writeFileSync(
   `${FUNC}/.vc-config.json`,
-  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, shouldAddSourcemapSupport: true, maxDuration: 10 }, null, 2),
+  JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, shouldAddSourcemapSupport: true, maxDuration: 60 }, null, 2),
 )
 
 writeFileSync(

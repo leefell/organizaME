@@ -9,11 +9,12 @@ import { DomainError } from '../services/errors.ts'
 import { isUuid } from '../services/mappers.ts'
 import { getMonthView } from '../services/month-view.ts'
 import { applyAction, checkAction, summarizeAction } from './actions.ts'
-import type { AssistantModel, ModelMessage } from './model.ts'
+import { callWithRetry, ModelBusyError, type AssistantModel, type ModelMessage } from './model.ts'
 import { isReadTool, readTools, toolDeclarations } from './tools.ts'
 
 export const ASSISTANT_MAX_STEPS = 6
-export const ASSISTANT_TIMEOUT_MS = 20_000
+/** Orçamento do loop inteiro (a função da Vercel tem maxDuration 60 s). */
+export const ASSISTANT_TIMEOUT_MS = 25_000
 export const PROPOSAL_TTL_MS = 10 * 60_000
 
 /** Contexto do sistema: só dados de finanças (nada de auth, tokens, sessões, passkeys ou push). */
@@ -44,6 +45,8 @@ async function systemPrompt(db: Db, now: Date): Promise<string> {
  */
 export async function runAssistant(db: Db, model: AssistantModel, body: AssistantBody, now: Date): Promise<AssistantResponse> {
   const signal = AbortSignal.timeout(ASSISTANT_TIMEOUT_MS)
+  // Relógio real (não o `now` injetado): é o prazo da função, não a data do domínio.
+  const deadline = Date.now() + ASSISTANT_TIMEOUT_MS
   const messages: ModelMessage[] = [
     ...(body.history ?? []).map((h): ModelMessage => (h.role === 'user' ? { role: 'user', text: h.text } : { role: 'model', text: h.text, calls: [] })),
     { role: 'user', text: body.message },
@@ -54,7 +57,7 @@ export async function runAssistant(db: Db, model: AssistantModel, body: Assistan
   try {
     const system = await systemPrompt(db, now)
     for (let step = 0; step < ASSISTANT_MAX_STEPS; step++) {
-      const turn = await model({ system, messages, tools: toolDeclarations, signal })
+      const turn = await callWithRetry(model, { system, messages, tools: toolDeclarations, signal }, deadline)
       messages.push({ role: 'model', text: turn.text, calls: turn.calls, raw: turn.raw })
       if (turn.calls.length === 0) {
         reply = turn.text
@@ -67,6 +70,7 @@ export async function runAssistant(db: Db, model: AssistantModel, body: Assistan
       messages.push({ role: 'tool', results })
     }
   } catch (err) {
+    if (err instanceof ModelBusyError) throw err
     console.error('[assistant] modelo falhou', err instanceof Error ? err.message : err)
     return { unavailable: true }
   }

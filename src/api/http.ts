@@ -20,9 +20,10 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
       let code = `http_${res.status}`
       let details: unknown
       try {
-        const data = (await res.json()) as { error?: unknown; details?: unknown }
+        const data = (await res.json()) as { error?: unknown; details?: unknown; reply?: unknown }
         if (typeof data.error === 'string') code = data.error
-        details = data.details
+        // 503 assistant_busy traz a frase pronta para a bolha em `reply`.
+        details = data.details ?? (typeof data.reply === 'string' ? { reply: data.reply } : undefined)
       } catch {
         // corpo vazio ou não-JSON: fica o código genérico
       }

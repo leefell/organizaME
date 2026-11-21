@@ -6,11 +6,13 @@ import type { EntryOverrides, ParsedEntry } from '@shared/types.ts'
 import { isApiError } from '@/api/client.ts'
 import { useApplyProposal, useAskAssistant, useParserContext } from '@/api/queries.ts'
 import { useToday } from '@/lib/clock.ts'
+import { useMediaQuery } from '@/lib/useMediaQuery.ts'
 import { TAP_SCALE, useSpring } from '@/motion/springs.ts'
 import { AssistantThread, type ThreadItem } from './AssistantThread.tsx'
 import { readDraft, writeDraft } from './draft.ts'
 import { EntrySheet } from './EntrySheet.tsx'
 import { effectiveEntry, type EntryExtras } from './entry.ts'
+import { Chip } from '@/components/Chip.tsx'
 import { PreviewChips, type SheetField } from './PreviewChips.tsx'
 
 export interface SendInput {
@@ -28,6 +30,13 @@ const newClientId = () => crypto.randomUUID()
 
 /** Trocas mandadas ao assistente como contexto (o servidor aceita até 6). */
 const HISTORY_LIMIT = 6
+
+/** Sugestões do campo vazio: as perguntas já vão; o ajuste só preenche o começo. */
+const SUGGESTIONS = [
+  { label: 'Quanto gastei esse mês?', text: 'Quanto gastei esse mês?', send: true },
+  { label: 'O que vence essa semana?', text: 'O que vence essa semana?', send: true },
+  { label: 'Ajustar uma fatura', text: 'ajusta a fatura do ', send: false },
+] as const
 
 const APPLY_ERRORS: Record<number, string> = {
   410: 'Essa proposta venceu (vale 10 minutos). Peça de novo.',
@@ -70,6 +79,8 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
   /** O servidor disse `unavailable`: o resto da sessão vai direto pelo leitor simples. */
   const [assistantOff, setAssistantOff] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [focused, setFocused] = useState(false)
+  const roomy = useMediaQuery('(min-width: 400px)')
 
   useEffect(() => {
     textRef.current = text
@@ -101,8 +112,10 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
     !!parsed && (needsAssistant(text, { ...parsed, amountCents: 1, confidence: 'high' }) || words(text).length >= 3)
   const blocked = missingAmount && (assistantOff || !looksLikeRequest)
   const busy = thinking !== null
+  /** Vai mesmo para o assistente (texto bloqueado por falta de valor não conta). */
+  const assistantRoute = toAssistant && !blocked
   const canSend = !!text.trim() && !blocked && !busy
-  const hint = blocked ? ERRORS.missing_amount : error ? ERRORS[error] : (notice ?? (toAssistant && !busy ? 'Enter manda para o assistente' : null))
+  const hint = blocked ? ERRORS.missing_amount : error ? ERRORS[error] : (notice ?? (assistantRoute && !busy ? 'Vai para o assistente' : null))
 
   function change(value: string) {
     setText(value)
@@ -157,11 +170,29 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
       }
       setThread((t) => [
         ...t,
-        { id: `u-${sent.clientId}`, role: 'user', text: sent.text },
-        { id: `a-${sent.clientId}`, role: 'assistant', text: res.reply, proposal: res.proposal, state: 'open' },
+        { id: `u-${crypto.randomUUID()}`, role: 'user', text: sent.text },
+        { id: `a-${crypto.randomUUID()}`, role: 'assistant', text: res.reply, proposal: res.proposal, state: 'open' },
       ])
       writeDraft(textRef.current)
     } catch (e) {
+      if (isApiError(e, 503) && e.code === 'assistant_busy') {
+        // Ocupado: a frase do servidor vai na bolha e o texto volta ao campo para tentar de novo.
+        const reply = (e.details as { reply?: unknown } | undefined)?.reply
+        setThread((t) => [
+          ...t,
+          { id: `u-${crypto.randomUUID()}`, role: 'user', text: sent.text },
+          {
+            id: `a-${crypto.randomUUID()}`,
+            role: 'assistant',
+            text: typeof reply === 'string' ? reply : 'O assistente está ocupado agora. Tente de novo em instantes.',
+            proposal: null,
+            state: 'open',
+          },
+        ])
+        restore(sent, 'error')
+        setError(null)
+        return
+      }
       if (isApiError(e, 429)) {
         restore(sent, 'error')
         setError(null)
@@ -195,10 +226,20 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
     })
   }
 
-  async function send() {
-    if (!canSend) return
-    const sent: SendInput = { text: text.trim(), clientId, overrides, parsed, extras }
-    const viaAssistant = toAssistant
+  async function send(direct?: string) {
+    let sent: SendInput
+    let viaAssistant: boolean
+    if (direct !== undefined) {
+      // Sugestão tocada: manda a frase pronta, sem passar pelo campo.
+      if (busy || !ctx.data) return
+      const p = parseEntry(direct, ctx.data)
+      sent = { text: direct, clientId, overrides: {}, parsed: p, extras: {} }
+      viaAssistant = !assistantOff && needsAssistant(direct, p)
+    } else {
+      if (!canSend) return
+      sent = { text: text.trim(), clientId, overrides, parsed, extras }
+      viaAssistant = toAssistant
+    }
     // Limpa o campo e entrega o lançamento no mesmo evento (a ficha voa para a lista).
     setText('')
     setOverrides({})
@@ -209,6 +250,19 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
     setNotice(null)
     if (viaAssistant) await sendToAssistant(sent)
     else await sendSimple(sent)
+  }
+
+  const showSuggestions = focused && !text && !busy && !assistantOff && thread.length === 0 && !!ctx.data
+
+  function pickSuggestion(sug: (typeof SUGGESTIONS)[number]) {
+    if (sug.send) {
+      void send(sug.text)
+      return
+    }
+    change(sug.text)
+    const el = inputRef.current
+    el?.focus()
+    requestAnimationFrame(() => el?.setSelectionRange(sug.text.length, sug.text.length))
   }
 
   function onSubmit(e: FormEvent) {
@@ -228,6 +282,23 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
             onClose={() => setThread([])}
           />
         )}
+        {showSuggestions && (
+          <div className="-mx-gutter overflow-x-auto px-gutter [scrollbar-width:none]">
+            <div
+              role="group"
+              aria-label="Sugestões para o assistente"
+              // Não tira o foco do campo ao tocar (senão as sugestões somem antes do clique).
+              onMouseDown={(e) => e.preventDefault()}
+              className="flex w-max gap-2 py-1"
+            >
+              {SUGGESTIONS.map((sug) => (
+                <Chip key={sug.label} onClick={() => pickSuggestion(sug)} className="font-medium">
+                  {sug.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
         {entry && ctx.data && !toAssistant && (
           <PreviewChips
             entry={entry}
@@ -242,12 +313,18 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
         <p id={hintId} aria-live="polite" className={`min-h-0 px-1 text-caption empty:hidden ${blocked || error ? 'text-accent-ink' : 'text-ink-soft'}`}>
           {hint}
         </p>
-        <form onSubmit={onSubmit} className="mt-2 flex items-center gap-2 rounded-pill bg-surface p-1.5 pl-5 shadow-float">
+        <form
+          onSubmit={onSubmit}
+          onFocus={() => setFocused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null)) setFocused(false)
+          }}
+          className="mt-2 flex items-center gap-2 rounded-pill bg-surface p-1.5 pl-5 shadow-float">
           <input
             ref={inputRef}
             value={text}
             onChange={(e) => change(e.target.value)}
-            placeholder="Ex.: 32 almoço"
+            placeholder={roomy ? 'Ex.: 32 almoço · ou pergunte: quanto gastei esse mês?' : 'Ex.: 32 almoço · ou pergunte algo'}
             aria-label="Lançamento"
             aria-describedby={hint ? hintId : undefined}
             aria-invalid={missingAmount || undefined}
@@ -259,15 +336,23 @@ export function Composer({ onSend }: { onSend: (input: SendInput) => Promise<Sen
           />
           <motion.button
             type="submit"
-            aria-label="Lançar"
+            aria-label={assistantRoute ? 'Enviar ao assistente' : 'Lançar'}
             disabled={!canSend}
             whileTap={canSend ? { scale: TAP_SCALE } : undefined}
             transition={sendSpring}
             className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent text-on-accent disabled:opacity-40"
           >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M10 16V4M10 4L4.5 9.5M10 4l5.5 5.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {assistantRoute ? (
+              // Faísca: a frase vai para o assistente.
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M9 2.5c.5 3.6 1.9 5 5.5 5.5-3.6.5-5 1.9-5.5 5.5-.5-3.6-1.9-5-5.5-5.5 3.6-.5 5-1.9 5.5-5.5Z" fill="currentColor" />
+                <path d="M15 12.5c.25 1.6.9 2.25 2.5 2.5-1.6.25-2.25.9-2.5 2.5-.25-1.6-.9-2.25-2.5-2.5 1.6-.25 2.25-.9 2.5-2.5Z" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 16V4M10 4L4.5 9.5M10 4l5.5 5.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
           </motion.button>
         </form>
       </div>

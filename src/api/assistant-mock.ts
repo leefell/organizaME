@@ -35,6 +35,8 @@ interface Deps {
   runAction: (action: AssistantAction) => Promise<void>
 }
 
+export const BUSY_REPLY = 'O assistente está ocupado agora. Tente de novo em instantes.'
+
 const PROPOSAL_TTL_MS = 10 * 60 * 1000
 
 /**
@@ -97,6 +99,9 @@ export function createAssistantMock(d: Deps) {
     if (!body.success) throw new ApiError(400, 'invalid_body', body.error.issues)
     const text = body.data.message
     const norm = normalize(text)
+
+    // Simula o Gemini sobrecarregado (503 assistant_busy), para ver a bolha no dev.
+    if (norm.includes('assistente ocupado')) throw new ApiError(503, 'assistant_busy', { reply: BUSY_REPLY })
 
     if (/^(ajusta|ajuste|muda|mude)\b/.test(norm) && words(norm).includes('fatura')) {
       const card = findCard(norm)

@@ -31,6 +31,49 @@ export interface ModelTurn {
 
 export type AssistantModel = (req: { system: string; messages: ModelMessage[]; tools: ToolDeclaration[]; signal: AbortSignal }) => Promise<ModelTurn>
 
+/** Erro HTTP do provedor; 429/500/503 são temporários e valem nova tentativa. */
+export class ModelHttpError extends Error {
+  readonly status: number
+  readonly retryAfterMs: number | null
+  constructor(status: number, retryAfterMs: number | null = null) {
+    super(`modelo ${status}`)
+    this.status = status
+    this.retryAfterMs = retryAfterMs
+  }
+}
+
+/** O modelo seguiu sobrecarregado depois das novas tentativas. */
+export class ModelBusyError extends Error {}
+
+const RETRYABLE = new Set([429, 500, 503])
+/** Esperas entre tentativas (2 novas tentativas). */
+export const RETRY_DELAYS_MS = [800, 2000]
+
+/**
+ * Chama o modelo repetindo em 429/500/503 até 2 vezes (0,8 s e 2 s, ou o Retry-After), sem passar do
+ * prazo `deadline`. Se ainda falhar por sobrecarga, lança `ModelBusyError`.
+ */
+export async function callWithRetry(model: AssistantModel, req: Parameters<AssistantModel>[0], deadline: number): Promise<ModelTurn> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await model(req)
+    } catch (err) {
+      if (!(err instanceof ModelHttpError) || !RETRYABLE.has(err.status)) throw err
+      const wait = err.retryAfterMs ?? RETRY_DELAYS_MS[attempt]
+      if (wait === undefined || attempt >= RETRY_DELAYS_MS.length || Date.now() + wait >= deadline) throw new ModelBusyError(err.message)
+      await new Promise((r) => setTimeout(r, wait))
+    }
+  }
+}
+
+function retryAfterMs(h: string | null): number | null {
+  if (!h) return null
+  const s = Number(h)
+  if (Number.isFinite(s)) return Math.max(0, s * 1000)
+  const at = Date.parse(h)
+  return Number.isNaN(at) ? null : Math.max(0, at - Date.now())
+}
+
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
 /** Flash do free tier; troque com GEMINI_MODEL sem mexer no código. */
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash'
@@ -69,7 +112,7 @@ export function createGeminiModel(apiKey: string, model = DEFAULT_GEMINI_MODEL):
         tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }],
       }),
     })
-    if (!res.ok) throw new Error(`gemini ${res.status}`)
+    if (!res.ok) throw new ModelHttpError(res.status, retryAfterMs(res.headers.get('retry-after')))
     const body = (await res.json()) as { candidates?: { content?: GeminiContent }[] }
     const content = body.candidates?.[0]?.content
     if (!content?.parts) throw new Error('gemini: resposta vazia')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssistantApplyResult, AssistantResponse, MonthView } from '../../shared/types.ts'
-import type { AssistantModel, ModelMessage, ModelTurn } from '../assistant/model.ts'
+import { ModelHttpError, type AssistantModel, type ModelMessage, type ModelTurn } from '../assistant/model.ts'
 import { transactions } from '../db/schema.ts'
 import { seedBasics } from '../test-seed.ts'
 import { TEST_NOW, testApp } from '../test-utils.ts'
@@ -115,6 +115,24 @@ describe('assistente', () => {
       { kind: 'income', amountCents: 5300, statementMonth: '2026-12' },
     ])
   })
+
+  it('503 do modelo: repete até 2 vezes; na 3ª falha responde 503 assistant_busy', async () => {
+    const busy = () => Promise.reject(new ModelHttpError(503))
+    const flaky = (fails: number): AssistantModel => {
+      let n = 0
+      return async () => (n++ < fails ? busy() : say('Tudo certo.'))
+    }
+    const { t, cookie } = await setup([])
+    t.deps.assistantModel = flaky(2)
+    const ok = await t.req('POST', '/api/assistant', { cookie, body: { message: 'oi' } })
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toEqual({ reply: 'Tudo certo.', proposal: null })
+
+    t.deps.assistantModel = flaky(3)
+    const res = await t.req('POST', '/api/assistant', { cookie, body: { message: 'oi' } })
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ error: 'assistant_busy', reply: 'O assistente está ocupado agora. Tente de novo em instantes.' })
+  }, 15_000)
 
   it('sem chave (sem modelo) → unavailable', async () => {
     const t = await testApp()
