@@ -48,11 +48,16 @@ export function EntrySheet({ open, focus, entry, extras, categories, methods, on
   const [amountDraft, setAmountDraft] = useState<string | null>(null)
   const amountText = amountDraft ?? centsToInput(entry.amountCents)
   const bodyRef = useRef<HTMLDivElement>(null)
+  // Marca se a pessoa já tocou ou digitou no formulário desde que ele abriu.
+  const touched = useRef(false)
 
   // Ao abrir, leva o foco ao campo da ficha tocada.
   useEffect(() => {
     if (!open) return
+    touched.current = false
     const t = setTimeout(() => {
+      // Se a pessoa já foi para outro campo do formulário, não rouba o foco dela.
+      if (touched.current) return
       bodyRef.current?.querySelector<HTMLElement>(`[data-field="${focus ?? 'amount'}"]`)?.focus()
     }, 50)
     return () => clearTimeout(t)
@@ -85,7 +90,12 @@ export function EntrySheet({ open, focus, entry, extras, categories, methods, on
         </Button>
       }
     >
-      <div ref={bodyRef} className="flex flex-col gap-6 pt-2">
+      <div
+        ref={bodyRef}
+        className="flex flex-col gap-6 pt-2"
+        onPointerDownCapture={() => (touched.current = true)}
+        onKeyDownCapture={() => (touched.current = true)}
+      >
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
           <Field label="Valor (R$)" htmlFor={ids.amount}>
             <input

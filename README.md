@@ -143,7 +143,3 @@ Sem a chave, o app funciona normalmente, só com o leitor de texto. **Atenção:
 3. Defina `SETUP_TOKEN`, `CRON_SECRET`, `RP_ID`, `VITE_RP_ID` (igual ao `RP_ID`), `ORIGIN` e as chaves VAPID nos ambientes Preview e Production. Marque os segredos como *sensitive*.
 4. Lembrete diário: o plano Hobby da Vercel só permite cron diário, então quem chama `/api/cron/reminder` de hora em hora é o workflow `.github/workflows/reminder.yml`. Em *Settings → Secrets and variables → Actions*, crie `APP_URL` (ex.: `https://seu-app.vercel.app`, sem barra no fim) e `CRON_SECRET` (o mesmo valor da Vercel).
 5. Confira no preview: `GET /api/health` deve responder 200, e `GET /api/me` sem login deve responder 401 (não 404). Isso prova que a rota `/api` chega ao Hono com o caminho original.
-
-## Sobre o vídeo
-
-O vídeo do topo foi feito com telas reais do app rodando no modo mock, com dados fictícios. A animação foi escrita em HTML e renderizada quadro a quadro, e a trilha foi sintetizada.
