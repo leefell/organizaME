@@ -7,6 +7,8 @@ on:
     - cron: '0 * * * *'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   remind:
     runs-on: ubuntu-latest

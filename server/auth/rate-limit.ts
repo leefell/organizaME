@@ -11,6 +11,9 @@ export const LOGIN_MAX_GLOBAL = 20
 export const LOGIN_GLOBAL_KEY = 'login:all'
 /** Pedidos públicos de options de passkey por IP na janela. */
 export const PASSKEY_OPTIONS_MAX_PER_IP = 20
+/** Tentativas de setup (definir a primeira senha) por IP e somadas, na janela. */
+export const SETUP_MAX_PER_IP = 5
+export const SETUP_MAX_GLOBAL = 20
 
 /** IP do cliente (a Vercel preenche x-forwarded-for). */
 export function clientIp(c: Context): string {
@@ -58,4 +61,10 @@ export async function loginSucceeded(db: Db, c: Context, opts: { global?: boolea
     .update(rateLimits)
     .set({ count: sql`greatest(${rateLimits.count} - 1, 0)` })
     .where(eq(rateLimits.key, LOGIN_GLOBAL_KEY))
+}
+
+/** Conta uma tentativa de setup antes de checar o token. true = passou do limite → 429. */
+export async function setupAttemptLimited(db: Db, c: Context, now: Date): Promise<boolean> {
+  if ((await hit(db, `setup:${clientIp(c)}`, now)) > SETUP_MAX_PER_IP) return true
+  return (await hit(db, 'setup:all', now)) > SETUP_MAX_GLOBAL
 }
