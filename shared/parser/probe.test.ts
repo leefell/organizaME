@@ -3,7 +3,7 @@ import { parseEntry } from './index.ts'
 import { planContext } from './fixtures/plan-context.ts'
 import type { ParsedEntry } from '../types.ts'
 
-// Sondagem do Peneira (revisão A1–A3), com as regras decididas pelo Maestro:
+// Casos difíceis do leitor de texto, com as regras definidas para eles:
 // valor = número com decimal ou R$; senão o maior; "99" (palavra-chave) só vale sozinho;
 // "Nx" no início seguido de palavra é quantidade; teto de R$ 21.474.836,47; "reais" e "paguei" saem do título.
 type Row = [
@@ -79,7 +79,7 @@ describe('parseEntry: sondagem do Peneira (42 frases)', () => {
     expect(parseEntry(text, planContext)).toMatchObject({ amountCents, kind, date, title, categoryId, confidence, paymentMethodId, installments })
   })
 
-  it('mais casos das regras do Maestro', () => {
+  it('mais casos dessas regras', () => {
     expect(parseEntry('32 almoço 2 pessoas', planContext)).toMatchObject({ amountCents: 3200, title: 'Almoço 2 pessoas' })
     expect(parseEntry('aluguel 1500 apto 302', planContext)).toMatchObject({ amountCents: 150000, title: 'Aluguel apto 302' })
     expect(parseEntry('2 cafés 9,50', planContext).amountCents).toBe(950)

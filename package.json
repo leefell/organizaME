@@ -17,7 +17,6 @@
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "lint": "eslint .",
@@ -45,7 +44,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@hono/node-server": "^2.1.9",
-    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
