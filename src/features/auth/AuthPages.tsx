@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useApi } from '@/api/api-context.ts'
 import { isApiError } from '@/api/client.ts'
+import { isDemo } from '@/api/index.ts'
 import { qk, useLogin, useSetupStatus } from '@/api/queries.ts'
 import { Button } from '@/components/Button.tsx'
 import { readDraft } from '@/features/composer/draft.ts'
@@ -100,7 +101,10 @@ export function SignInPage() {
   }
 
   return (
-    <AuthLayout title="Entrar" lead={hasDraft ? 'O que você estava escrevendo ficou guardado.' : 'Bom te ver de novo.'}>
+    <AuthLayout
+      title="Entrar"
+      lead={isDemo ? 'Esta é a demonstração: qualquer senha entra.' : hasDraft ? 'O que você estava escrevendo ficou guardado.' : 'Bom te ver de novo.'}
+    >
       {supportsPasskey() && (
         <div className="mt-8 flex flex-col gap-2">
           <Button onClick={withPasskey} disabled={passkeyBusy}>

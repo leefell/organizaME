@@ -10,6 +10,8 @@
     "dev": "vite",
     "dev:api": "tsx watch server/dev.ts",
     "dev:mock": "vite --mode mock",
+    "dev:demo": "vite --mode demo",
+    "build:demo": "vite build --mode demo",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -19,7 +21,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "lint": "eslint .",
-    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/build-vercel.ts",
+    "vercel-build": "tsx scripts/vercel-build.ts",
     "build:vercel-local": "tsx scripts/build-vercel.ts && node scripts/smoke-vercel.mjs"
   },
   "dependencies": {

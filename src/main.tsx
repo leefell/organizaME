@@ -24,10 +24,10 @@ if (import.meta.env.PROD) {
 const root = document.getElementById('root')
 if (!root) throw new Error('Elemento #root não encontrado')
 
-void loadApi().then((api) => {
+void loadApi().then(({ api, now }) => {
   createRoot(root).render(
     <StrictMode>
-      <App api={api} />
+      <App api={api} now={now} />
     </StrictMode>,
   )
 })

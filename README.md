@@ -15,6 +15,13 @@ O organizaME é um app pessoal de finanças, feito para um único usuário. Voc�
 
 É um PWA em React com uma API em Hono numa única função da Vercel e Postgres no Neon. As regras de dinheiro, datas, fatura e leitura de texto ficam num pacote compartilhado entre o front e o back.
 
+## Demonstração e uso
+
+> **O app não é aberto para cadastro.** Ele foi feito para um único dono: não há criação de conta, e o deploy de produção é só de uso pessoal.
+
+- **Para experimentar sem instalar nada:** abra a [demonstração pública](https://organizame-demo.vercel.app). Ela roda só no navegador, com dados de exemplo e sem login, servidor ou banco. Nada é salvo: recarregar a página volta ao começo. O assistente da demo é simulado, sem IA de verdade.
+- **Para usar de verdade, com seus dados:** rode o projeto localmente (veja [Rodar localmente](#rodar-localmente)) ou faça o seu próprio deploy (veja [Deploy](#deploy-vercel--neon)).
+
 ## O que ele faz
 
 <p align="center">
@@ -90,6 +97,7 @@ Requisitos: Node 22.
 ```bash
 npm install
 npm run dev:mock            # http://localhost:5173
+npm run dev:demo            # igual, mas como a demonstração pública (aviso de demo e data dos dados de exemplo)
 ```
 
 **App completo:**
@@ -118,7 +126,8 @@ Sem a chave, o app funciona normalmente, só com o leitor de texto. **Atenção:
 | `typecheck`, `lint`, `test` | `tsc -b`, ESLint e Vitest |
 | `db:generate` | gera a migration SQL a partir de `server/db/schema.ts` |
 | `db:migrate` | aplica as migrations (Neon com `DATABASE_URL`, senão PGlite local) |
-| `vercel-build` | migrations e `.vercel/output` (usado pela Vercel) |
+| `vercel-build` | migrations e `.vercel/output` (usado pela Vercel); com `DEMO=1`, monta só a demonstração |
+| `build:demo` | build da demonstração em `dist/` (front com dados em memória, sem API) |
 | `build:vercel-local` | monta `.vercel/output` e testa a função empacotada em Node puro |
 
 ## Variáveis de ambiente
@@ -143,3 +152,7 @@ Sem a chave, o app funciona normalmente, só com o leitor de texto. **Atenção:
 3. Defina `SETUP_TOKEN`, `CRON_SECRET`, `RP_ID`, `VITE_RP_ID` (igual ao `RP_ID`), `ORIGIN` e as chaves VAPID nos ambientes Preview e Production. Marque os segredos como *sensitive*.
 4. Lembrete diário: o plano Hobby da Vercel só permite cron diário, então quem chama `/api/cron/reminder` de hora em hora é o workflow `.github/workflows/reminder.yml`. Em *Settings → Secrets and variables → Actions*, crie `APP_URL` (ex.: `https://seu-app.vercel.app`, sem barra no fim) e `CRON_SECRET` (o mesmo valor da Vercel).
 5. Confira no preview: `GET /api/health` deve responder 200, e `GET /api/me` sem login deve responder 401 (não 404). Isso prova que a rota `/api` chega ao Hono com o caminho original.
+
+### Demonstração pública (opcional)
+
+A demonstração é um segundo projeto na Vercel, ligado ao mesmo repositório, com uma única variável: `DEMO=1`. Com ela, o `vercel-build` pula as migrations e monta só o front em modo demo (dados em memória, sem função de API). O projeto da demo não recebe `DATABASE_URL` nem nenhum outro segredo.

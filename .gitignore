@@ -16,6 +16,7 @@ dev-dist
 .env.*
 !.env.example
 !.env.mock
+!.env.demo
 *.local
 .vercel
 
