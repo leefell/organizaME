@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { OfflineSync } from '@/api/OfflineSync.tsx'
+import { isDemo } from '@/api/index.ts'
 import { useSession } from '@/api/queries.ts'
+import { DemoBanner } from '@/components/DemoBanner.tsx'
 import { useCurrentMonth } from '@/lib/clock.ts'
 import { useMediaQuery } from '@/lib/useMediaQuery.ts'
 
@@ -41,6 +43,7 @@ export function AppShell() {
       >
         Pular para o conteúdo
       </a>
+      {isDemo && <DemoBanner />}
       <header className="flex items-center justify-between px-gutter pt-[max(env(safe-area-inset-top),12px)] lg:px-8">
         {/* Abaixo de 400 px a marca sai para os quatro links caberem. */}
         <span className="hidden text-body-strong min-[400px]:inline">organizaME</span>

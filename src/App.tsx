@@ -40,10 +40,10 @@ export function AppProviders({
   )
 }
 
-export function App({ api }: { api: ApiClient }) {
+export function App({ api, now }: { api: ApiClient; now?: () => Date }) {
   const [queryClient] = useState(createQueryClient)
   return (
-    <AppProviders api={api} queryClient={queryClient}>
+    <AppProviders api={api} queryClient={queryClient} now={now}>
       <RouterProvider router={router} />
     </AppProviders>
   )
