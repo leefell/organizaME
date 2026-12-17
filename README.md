@@ -15,6 +15,8 @@ O organizaME é um app pessoal de finanças, feito para um único usuário. Voc�
 
 É um PWA em React com uma API em Hono numa única função da Vercel e Postgres no Neon. As regras de dinheiro, datas, fatura e leitura de texto ficam num pacote compartilhado entre o front e o back.
 
+> **In English:** organizaME is a personal finance PWA for a single user. You type an expense the way you'd say it ("32 almoço", "450 tênis em 3x") and it parses the amount, category, date, payment method and installments, then shows how much is left until the end of the month, credit card bill included. React 19 + Vite on the front, a Hono API in one Vercel function, Postgres on Neon with Drizzle, and a shared, heavily tested package for money, dates, card billing cycles and parsing. It also imports Nubank statements (CSV/PDF, parsed in the browser). Try the [live demo](https://organizame-demo.vercel.app) (sample data, no sign-up). The UI is in Brazilian Portuguese.
+
 ## Demonstração e uso
 
 > **O app não é aberto para cadastro.** Ele foi feito para um único dono: não há criação de conta, e o deploy de produção é só de uso pessoal.
@@ -157,3 +159,7 @@ Sem a chave, o app funciona normalmente, só com o leitor de texto. **Atenção:
 ### Demonstração pública (opcional)
 
 A demonstração é um segundo projeto na Vercel, ligado ao mesmo repositório, com uma única variável: `DEMO=1`. Com ela, o `vercel-build` pula as migrations e monta só o front em modo demo (dados em memória, sem função de API). O projeto da demo não recebe `DATABASE_URL` nem nenhum outro segredo.
+
+## Licença
+
+[MIT](LICENSE).
