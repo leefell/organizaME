@@ -33,7 +33,7 @@ export function AppShell() {
   }
 
   const inMonth = location.pathname === '/mes' || location.pathname.startsWith('/mes/')
-  const inMore = ['/parcelamentos', '/ajustes'].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
+  const inMore = ['/parcelamentos', '/importar', '/ajustes'].some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`))
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col">
@@ -63,6 +63,11 @@ export function AppShell() {
           <NavLink to="/caixinhas" className={({ isActive }) => linkClass(isActive)}>
             Caixinhas
           </NavLink>
+          {wide && (
+            <NavLink to="/importar" className={({ isActive }) => linkClass(isActive)}>
+              Importar
+            </NavLink>
+          )}
           {wide ? (
             <NavLink to="/ajustes" className={({ isActive }) => linkClass(isActive)}>
               Ajustes
@@ -128,6 +133,11 @@ function MoreMenu({ active }: { active: boolean }) {
           <li>
             <NavLink to="/parcelamentos" className={item}>
               Parcelamentos
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/importar" className={item}>
+              Importar
             </NavLink>
           </li>
           <li>

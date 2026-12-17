@@ -10,6 +10,8 @@ import type {
   CategoryUpdate,
   DeleteResult,
   EntryBody,
+  ImportBody,
+  ImportResult,
   LoginBody,
   PasswordChangeBody,
   Passkey,
@@ -102,6 +104,11 @@ export interface ApiClient {
   deleteTransaction(id: string): Promise<void>
   /** Apaga o plano e todas as parcelas. */
   deleteInstallmentPlan(id: string): Promise<void>
+  /**
+   * POST /imports → 201 { created, skipped }. Lote lido de uma fatura ou extrato; `clientId` já
+   * existente é pulado (reimportar não duplica). Com cartão + `statementMonth`, tudo vai para essa fatura.
+   */
+  importTransactions(body: ImportBody): Promise<ImportResult>
 
   // Assistente (só escreve depois de o dono confirmar a proposta) -------
   /** POST /assistant → resposta e, se for pedido de escrita, uma proposta; `{ unavailable: true }` sem chave. 429 rate_limited. */

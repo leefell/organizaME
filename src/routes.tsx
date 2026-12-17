@@ -2,6 +2,7 @@ import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/AppShell.tsx'
 import { SetupPage, SignInPage } from '@/features/auth/AuthPages.tsx'
 import { DevComponentsPage } from '@/features/dev/DevComponentsPage.tsx'
+import { ImportPage } from '@/features/import/ImportPage.tsx'
 import { InstallmentsPage } from '@/features/installments/InstallmentsPage.tsx'
 import { MonthPage } from '@/features/month/MonthPage.tsx'
 import { SavingsPage } from '@/features/savings/SavingsPage.tsx'
@@ -18,6 +19,7 @@ export const routes: RouteObject[] = [
       { path: 'mes/:month', element: <MonthPage /> },
       { path: 'parcelamentos', element: <InstallmentsPage /> },
       { path: 'caixinhas', element: <SavingsPage /> },
+      { path: 'importar', element: <ImportPage /> },
       { path: 'ajustes/*', element: <SettingsPage /> },
       ...(import.meta.env.DEV ? [{ path: 'dev/componentes', element: <DevComponentsPage /> }] : []),
     ],

@@ -5,6 +5,7 @@ import type {
   CategoryCreate,
   CategoryUpdate,
   EntryBody,
+  ImportBody,
   PaymentMethodCreate,
   PaymentMethodUpdate,
   RecurrenceCreate,
@@ -294,6 +295,16 @@ export function useCreateTransaction() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({ mutationFn: (b: TransactionCreate) => api.createTransaction(b), onSettled: () => invalidateMoney(qc) })
+}
+
+/** Importa um lote (fatura/extrato). Invalida tudo que mostra dinheiro e a memória do leitor. */
+export function useImportTransactions() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: ImportBody) => api.importTransactions(b),
+    onSettled: () => Promise.all([invalidateMoney(qc), qc.invalidateQueries({ queryKey: qk.parserContext })]),
+  })
 }
 
 export function useUpdateTransaction() {

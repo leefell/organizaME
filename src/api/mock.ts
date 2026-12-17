@@ -8,6 +8,7 @@ import {
   categoryUpdateSchema,
   checkPaymentMethodDays,
   entryBodySchema,
+  importBodySchema,
   installmentCreateSchema,
   installmentUpdateSchema,
   paymentMethodCreateSchema,
@@ -612,6 +613,44 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         db.transactions.push(t)
         return t
       }),
+    importTransactions: (b) =>
+      run(() => {
+        const body = b as z.output<typeof importBodySchema>
+        const method = pm(body.paymentMethodId)
+        if (body.paymentMethodId && !method) throw new ApiError(422, 'unknown_payment_method')
+        const isCredit = method?.kind === 'credit'
+        if (body.statementMonth && !isCredit) throw new ApiError(422, 'not_credit_card')
+        if (body.items.some((i) => i.categoryId && !db.categories.some((c) => c.id === i.categoryId))) throw new ApiError(422, 'unknown_category')
+        let created = 0
+        for (const i of body.items) {
+          if (db.transactions.some((t) => t.clientId === i.clientId)) continue
+          const onStatement = isCredit && (i.kind === 'expense' || i.adjustment)
+          const paid = onStatement && body.statementMonth ? payments.has(`${method.id}:${body.statementMonth}`) : false
+          db.transactions.push({
+            id: newId('tx'),
+            clientId: i.clientId,
+            title: i.title,
+            amountCents: i.amountCents,
+            kind: i.kind,
+            date: i.date,
+            categoryId: i.categoryId,
+            paymentMethodId: method?.id ?? null,
+            status: onStatement ? (paid ? 'paid' : 'pending') : initialStatus(i.kind, i.date, method, today()),
+            note: null,
+            installmentPlanId: null,
+            installmentNumber: null,
+            installmentCount: null,
+            recurrenceId: null,
+            recurrenceMonth: null,
+            statementMonth: onStatement ? (body.statementMonth ?? statementMonthFor(i.date, method)) : null,
+            ...(onStatement && i.adjustment ? { adjustment: true as const } : {}),
+            createdAt: new Date(now()).toISOString(),
+          })
+          if (i.categoryId) db.memory = learn(db.memory, i.title, i.categoryId)
+          created++
+        }
+        return { created, skipped: body.items.length - created }
+      }),
     updateTransaction: (id, b) =>
       run(() => {
         const t = findTx(id)
@@ -776,6 +815,7 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
     updatePaymentMethod: ([id, b]) => [id, check(paymentMethodUpdateSchema, b)],
     updateSettings: ([b]) => [check(settingsUpdateSchema, b)],
     createTransaction: ([b]) => [check(transactionCreateSchema, b)],
+    importTransactions: ([b]) => [check(importBodySchema, b)],
     updateTransaction: ([id, b]) => [id, check(transactionUpdateSchema, b)],
     createRecurrence: ([b]) => [check(recurrenceCreateSchema, b)],
     updateRecurrence: ([id, b]) => [id, check(recurrenceUpdateSchema, b)],

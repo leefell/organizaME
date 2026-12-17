@@ -1,0 +1,32 @@
+Olá, Fulana.
+Esta é a sua fatura de
+janeiro, no valor de
+R$ 512,34
+Data de vencimento: 10 JAN 2027
+FULANA DE TAL EXEMPLO
+FATURA 10 JAN 2027 EMISSÃO E ENVIO 02 JAN 2027
+Limite total R$ 1.000,00 R$ 4.000,00
+FULANA DE TAL EXEMPLO
+FATURA 10 JAN 2027 EMISSÃO E ENVIO 02 JAN 2027
+TRANSAÇÕES DE 02 DEZ A 02 JAN
+Fulana Exemplo R$ 400,00
+03 DEZ •••• 1111 Loja Fictícia Móveis - Parcela 3/10 R$ 120,00
+10 DEZ •••• 1111 Padaria Pão Quente R$ 12,50
+10 DEZ •••• 1111 Padaria Pão Quente R$ 12,50
+15 DEZ Estorno de "Loja Exemplo Online"
+Estorno referente a compra em Loja Exemplo Online, de valor R$ 59,90,
+realizada em 01 de Dezembro de 2026
+−R$ 59,90
+20 DEZ Streaming Exemplo - NuPay R$ 39,90
+28 DEZ •••• 2222 IOF de "Loja Internacional Exemplo" R$ 1,17
+02 JAN •••• 2222 Mercado Bom Preço R$ 1.231,47
+Ciclano Adicional R$ 80,00
+22 DEZ •••• 3333 Farmácia Saúde Já R$ 80,00
+1 de 3
+FULANA DE TAL EXEMPLO
+FATURA 10 JAN 2027 EMISSÃO E ENVIO 02 JAN 2027
+Pagamentos -R$ 300,00
+05 DEZ Pagamento em 05 DEZ −R$ 300,00
+Em cumprimento à regulação do Banco Central, as suas operações de crédito
+Nu Pagamentos S.A.
+CNPJ 00.000.000/0001-00

@@ -1,0 +1,6 @@
+date,title,amount
+2026-11-01,Compra válida,10.00
+2026-13-01,Data impossível,10.00
+2026-11-02,,10.00
+2026-11-03,Valor com vírgula,"10,00"
+2026-11-04,Colunas a mais,10.00,extra

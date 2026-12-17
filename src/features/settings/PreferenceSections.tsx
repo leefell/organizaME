@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useApi } from '@/api/api-context.ts'
 import {
   useCreateToken,
@@ -255,6 +256,9 @@ export function DataSection() {
   return (
     <Section title="Dados e conta">
       <div className="flex flex-wrap gap-3">
+        <Link to="/importar" className="inline-flex min-h-11 items-center justify-center rounded-btn bg-surface-2 px-4 text-body-strong text-ink">
+          Importar fatura ou extrato
+        </Link>
         <Button variant="quiet" onClick={() => void exportCsv()}>
           Exportar CSV
         </Button>

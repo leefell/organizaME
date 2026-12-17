@@ -11,6 +11,7 @@ import { botEntryRoutes, entryRoutes, installmentRoutes, transactionRoutes } fro
 import { DomainError } from './services/errors.ts'
 import { metricRoutes, monthRoutes, recurrenceRoutes, statementRoutes } from './routes/months.ts'
 import { savingsRoutes } from './routes/savings.ts'
+import { importRoutes } from './routes/imports.ts'
 import { assistantRoutes } from './routes/assistant.ts'
 import { cronRoutes, exportRoutes, pushRoutes, storyRoutes } from './routes/extras.ts'
 import { SECURITY_HEADERS } from './security.ts'
@@ -44,6 +45,7 @@ export function createApp(deps: AppDeps): Hono<HonoEnv> {
   app.route('/entries', entryRoutes)
   app.route('/transactions', transactionRoutes)
   app.route('/installments', installmentRoutes)
+  app.route('/imports', importRoutes)
   app.route('/recurrences', recurrenceRoutes)
   app.route('/months', monthRoutes)
   app.route('/statements', statementRoutes)
