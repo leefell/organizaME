@@ -10,7 +10,7 @@ App pessoal de finanças de um único usuário: lance um gasto escrevendo como s
 
 ```bash
 npm install
-cp .env.example .env        # preencha SETUP_TOKEN com qualquer valor
+cp .env.example .env        # preencha SETUP_TOKEN com um valor aleatório (veja abaixo)
 npm run dev:api             # API em http://localhost:8787 (PGlite em .data/pglite se não houver DATABASE_URL)
 npm run dev                 # front em http://localhost:5173 (proxy de /api para a API)
 ```
@@ -36,7 +36,7 @@ Primeiro acesso: abra `/configurar`, informe o `SETUP_TOKEN` e defina a senha. D
 | Variável | Uso |
 |---|---|
 | `DATABASE_URL` | Postgres do Neon. Obrigatória na Vercel. |
-| `SETUP_TOKEN` | token de uso único para definir a senha no primeiro acesso |
+| `SETUP_TOKEN` | token de uso único para definir a senha no primeiro acesso. Use um valor aleatório e longo: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. A rota aceita 5 tentativas por IP a cada 15 min |
 | `CRON_SECRET` | segredo que o workflow do lembrete envia em `Authorization: Bearer` |
 | `RP_ID` | domínio do WebAuthn (ex.: `organizame.vercel.app`). Passkeys só funcionam nele; nos previews, use a senha |
 | `VITE_RP_ID` | mesmo valor de `RP_ID`, lido pelo front no build; fora desse domínio a interface esconde a passkey |

@@ -30,6 +30,13 @@ describe('setup', () => {
     expect((await req('POST', '/api/setup', { body: { setupToken: 'setup-token-de-teste', password: 'outra-senha-123' } })).status).toBe(403)
     expect(await (await req('GET', '/api/setup/status')).json()).toEqual({ needsSetup: false })
   })
+
+  it('6ª tentativa de setup do mesmo IP em 15 min → 429 sem checar o token', async () => {
+    const { req } = await testApp()
+    for (let i = 0; i < 5; i++) expect((await req('POST', '/api/setup', { body: { setupToken: `chute-${i}`, password: TEST_PASSWORD } })).status).toBe(403)
+    expect((await req('POST', '/api/setup', { body: { setupToken: 'setup-token-de-teste', password: TEST_PASSWORD } })).status).toBe(429)
+    expect(await (await req('GET', '/api/setup/status')).json()).toEqual({ needsSetup: true })
+  })
 })
 
 describe('login e sessão', () => {
