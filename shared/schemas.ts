@@ -526,6 +526,31 @@ export const transactionUpdateSchema = z.strictObject({
   note: noteSchema.nullable().optional(),
 })
 
+/** Uma linha de POST /imports (já lida do arquivo e revisada na prévia). */
+export const importItemSchema = z.strictObject({
+  /** Chave estável da linha no arquivo: reimportar não duplica. */
+  clientId: z.string().trim().min(1).max(128),
+  title: titleSchema,
+  amountCents: centsSchema,
+  kind: kindSchema,
+  date: isoDateSchema,
+  categoryId: idSchema.nullable().default(null),
+  /** Estorno/crédito na fatura (receita que reduz o total do cartão). */
+  adjustment: z.boolean().default(false),
+})
+
+/**
+ * POST /imports: lote de lançamentos de um extrato ou fatura. Com cartão de crédito e
+ * `statementMonth`, tudo entra naquela fatura (a do arquivo), sem depender do dia de fechamento.
+ */
+export const importBodySchema = z.strictObject({
+  paymentMethodId: idSchema.nullable().default(null),
+  statementMonth: monthKeySchema.nullable().default(null),
+  items: z.array(importItemSchema).min(1).max(1000),
+})
+
+export const importResultSchema = z.object({ created: z.int().nonnegative(), skipped: z.int().nonnegative() })
+
 // ---------------------------------------------------------------------------
 // Entradas: recorrências
 // ---------------------------------------------------------------------------
@@ -675,6 +700,8 @@ export type SettingsUpdate = z.infer<typeof settingsUpdateSchema>
 export type EntryBody = z.infer<typeof entryBodySchema>
 export type TransactionCreate = z.input<typeof transactionCreateSchema>
 export type TransactionUpdate = z.infer<typeof transactionUpdateSchema>
+export type ImportBody = z.input<typeof importBodySchema>
+export type ImportResult = z.infer<typeof importResultSchema>
 export type RecurrenceCreate = z.input<typeof recurrenceCreateSchema>
 export type RecurrenceUpdate = z.infer<typeof recurrenceUpdateSchema>
 export type TokenCreate = z.infer<typeof tokenCreateSchema>

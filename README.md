@@ -2,13 +2,13 @@
 
 <p align="center">
   <a href="docs/media/organizaME-demo.mp4">
-    <img src="docs/media/organizaME-demo.gif" alt="Demonstração do organizaME: a frase “32 almoço” vira um lançamento, o saldo do mês se atualiza, e aparecem as histórias do dia, as parcelas, as caixinhas e os temas." width="800">
+    <img src="docs/media/organizaME-demo.gif" alt="Demonstração do organizaME: a frase “32 almoço” vira um lançamento, o saldo do mês se atualiza, e aparecem as histórias do dia, as parcelas, a importação da fatura do Nubank, as caixinhas e os temas." width="800">
   </a>
 </p>
 
 <p align="center">
   <b>Suas finanças em uma frase.</b><br>
-  <a href="docs/media/organizaME-demo.mp4">Ver o vídeo com som</a> · 31 s · 1080p60
+  <a href="docs/media/organizaME-demo.mp4">Ver o vídeo com som</a> · 35 s · 1080p60
 </p>
 
 O organizaME é um app pessoal de finanças, feito para um único usuário. Você escreve o gasto como falaria, por exemplo **"32 almoço"**, **"18 uber ontem"** ou **"450 tênis em 3x"**. O app entende o valor, a categoria, a data, a forma de pagamento e o parcelamento, e mostra na hora quanto sobra até o fim do mês, já contando a fatura do cartão.
@@ -31,6 +31,7 @@ O organizaME é um app pessoal de finanças, feito para um único usuário. Voc�
 - **Lançamento em linguagem natural.** O leitor do campo de lançamento reconhece valor, categoria (por palavras-chave que você define), data relativa ("ontem"), meio de pagamento e parcelas. Os chips mostram o que foi entendido antes de enviar, e todo lançamento pode ser desfeito.
 - **Mês e "livres até o fim do mês".** Entrou, saiu e o que sobra, o ritmo de gastos comparado ao mês anterior e os gastos por categoria com meta.
 - **Fatura do cartão e parcelamentos.** Cada compra cai na fatura certa, pelo dia de fechamento do cartão. Os parcelamentos mostram quantas parcelas faltam e quando terminam.
+- **Importar fatura e extrato do Nubank.** Escolha o CSV ou o PDF da fatura do cartão, ou o CSV do extrato da conta, e confira a prévia antes de importar: cada compra já vem com a categoria sugerida, o estorno abate a fatura, o pagamento da fatura fica de fora e a parcela entra só a do mês. O arquivo é lido no próprio navegador, e importar de novo (ou uma versão mais nova da fatura em aberto) não duplica nada.
 - **Recorrências.** Salário, aluguel e assinaturas entram sozinhos todo mês.
 - **Caixinhas.** Dinheiro guardado fora do saldo do mês, com metas e histórico.
 - **Histórias do dia.** Um resumo em cartões, no estilo stories, com a fatura que vai fechar, o que mudou no mês e a sua sequência de dias registrando.
@@ -46,7 +47,7 @@ O organizaME é um app pessoal de finanças, feito para um único usuário. Voc�
 | Dados | Postgres no Neon com Drizzle ORM. No desenvolvimento local, PGlite (Postgres em WebAssembly), sem precisar instalar banco |
 | Auth | Senha com bcrypt, passkeys (WebAuthn) e tokens de API para integrações |
 | IA | Google Gemini (free tier), com modelo de reserva quando o principal está sobrecarregado |
-| Qualidade | TypeScript estrito, ESLint, 295 testes com Vitest e CI no GitHub Actions |
+| Qualidade | TypeScript estrito, ESLint, 345 testes com Vitest e CI no GitHub Actions |
 
 ## Arquitetura
 
@@ -71,9 +72,9 @@ flowchart LR
   API -- "proposta, nunca escreve" --> AI
 ```
 
-- `src/`: o app. Cada tela fica em `src/features/` (hoje, mês, parcelamentos, caixinhas, histórias, ajustes). A camada `src/api/` tem dois adaptadores com a mesma interface, HTTP e em memória (mock), então o front roda sem servidor.
+- `src/`: o app. Cada tela fica em `src/features/` (hoje, mês, parcelamentos, caixinhas, importar, histórias, ajustes). A camada `src/api/` tem dois adaptadores com a mesma interface, HTTP e em memória (mock), então o front roda sem servidor.
 - `server/`: a API em Hono, com rotas, autenticação, assistente e banco (schema e migrations do Drizzle).
-- `shared/`: funções puras usadas dos dois lados. Valores em centavos inteiros, datas, fechamento de fatura, parcelas, métricas do mês, histórias e o leitor de texto. É a parte com mais testes.
+- `shared/`: funções puras usadas dos dois lados. Valores em centavos inteiros, datas, fechamento de fatura, parcelas, métricas do mês, histórias, o leitor de texto e os leitores da fatura e do extrato do Nubank (`shared/import/`). É a parte com mais testes.
 
 ## Segurança
 

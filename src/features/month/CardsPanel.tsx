@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCallback, useId, useState } from 'react'
 import { monthName } from '@shared/dates.ts'
 import { parseAmount } from '@shared/money.ts'
@@ -48,9 +49,14 @@ export function CardsPanel({ metrics, methods }: { metrics: Metrics; methods: Pa
 
   return (
     <section aria-labelledby="mes-cartoes" className="flex flex-col gap-3">
-      <h2 id="mes-cartoes" className="text-title">
-        Cartões
-      </h2>
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="mes-cartoes" className="text-title">
+          Cartões
+        </h2>
+        <Link to="/importar" className="inline-flex min-h-11 items-center px-2 text-body-strong text-accent-ink">
+          Importar fatura
+        </Link>
+      </div>
       <ul className="flex flex-col">
         {cards.map((c) => (
           <CardItem
