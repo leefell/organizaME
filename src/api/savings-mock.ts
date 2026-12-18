@@ -114,6 +114,10 @@ export function createSavingsStore(today: () => ISODate, nowIso: () => string) {
       snaps.push({ boxId: id, balanceCents, recordedOn: day })
       return toBox(b)
     },
+    clear() {
+      boxes = []
+      snaps = []
+    },
     reset() {
       boxes = structuredClone(SEED_BOXES)
       snaps = structuredClone(SEED_SNAPSHOTS)

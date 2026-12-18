@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useApi } from '@/api/api-context.ts'
 import {
@@ -13,9 +13,11 @@ import {
   useSettings,
   useTokens,
   useUpdateSettings,
+  useWipeAllData,
   qk,
 } from '@/api/queries.ts'
 import { Button } from '@/components/Button.tsx'
+import { HoldButton } from '@/components/HoldButton.tsx'
 import { useQueryClient } from '@tanstack/react-query'
 import { passkeyAvailable } from '@/lib/passkey.ts'
 import { ItemRow, Section, SelectField, TextField } from './ui.tsx'
@@ -266,6 +268,27 @@ export function DataSection() {
           Sair
         </Button>
       </div>
+    </Section>
+  )
+}
+
+export function WipeSection() {
+  const wipe = useWipeAllData()
+  const hintId = useId()
+  return (
+    <Section title="Apagar tudo">
+      <p id={hintId} className="text-body text-ink-soft">
+        Apaga lançamentos, parcelas, recorrências, faturas pagas, formas de pagamento, categorias e caixinhas. Ficam a senha, as passkeys, as
+        sessões e os tokens. Não dá para desfazer: se quiser guardar, exporte o CSV antes.
+      </p>
+      <div className="mt-4">
+        <HoldButton describedBy={hintId} disabled={wipe.isPending} holdingLabel="Continue segurando…" onConfirm={() => wipe.mutate()}>
+          {wipe.isPending ? 'Apagando…' : 'Segure para apagar tudo'}
+        </HoldButton>
+      </div>
+      <p className="mt-2 text-caption text-ink-soft" role="status">
+        {wipe.isSuccess ? 'Tudo apagado. O app está zerado.' : wipe.isError ? 'Não deu para apagar. Tente de novo.' : ''}
+      </p>
     </Section>
   )
 }

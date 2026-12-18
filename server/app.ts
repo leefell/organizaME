@@ -13,7 +13,7 @@ import { metricRoutes, monthRoutes, recurrenceRoutes, statementRoutes } from './
 import { savingsRoutes } from './routes/savings.ts'
 import { importRoutes } from './routes/imports.ts'
 import { assistantRoutes } from './routes/assistant.ts'
-import { cronRoutes, exportRoutes, pushRoutes, storyRoutes } from './routes/extras.ts'
+import { cronRoutes, dataRoutes, exportRoutes, pushRoutes, storyRoutes } from './routes/extras.ts'
 import { SECURITY_HEADERS } from './security.ts'
 
 export type { AppDeps } from './http.ts'
@@ -55,6 +55,7 @@ export function createApp(deps: AppDeps): Hono<HonoEnv> {
   app.route('/stories', storyRoutes)
   app.route('/push', pushRoutes)
   app.route('/export.csv', exportRoutes)
+  app.route('/data', dataRoutes)
 
   // Vercel Cron: Authorization: Bearer CRON_SECRET
   app.route('/cron', cronRoutes)

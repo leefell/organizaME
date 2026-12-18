@@ -163,6 +163,8 @@ export interface ApiClient {
   unsubscribePush(endpoint: string): Promise<void>
   /** GET /export.csv */
   exportCsv(): Promise<Blob>
+  /** DELETE /data → 204: apaga todos os dados; senha, passkeys, sessões e tokens ficam. */
+  wipeAllData(): Promise<void>
 }
 
 /** Erro de API com status HTTP e o código do corpo (`{ error, details? }`). */

@@ -31,6 +31,11 @@ export function enqueue(entry: EntryBody) {
   writeQueue([...list, entry])
 }
 
+/** Esvazia a fila (Apagar tudo): nada do que ficou pendente volta depois. */
+export function clearQueue() {
+  writeQueue([])
+}
+
 export function dequeue(clientId: string) {
   writeQueue(readQueue().filter((e) => e.clientId !== clientId))
 }

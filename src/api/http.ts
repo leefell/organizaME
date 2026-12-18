@@ -110,5 +110,6 @@ export function createHttpApi(base = '/api', fetchImpl: typeof fetch = (...a) =>
     subscribePush: (b) => empty('POST', '/push/subscription', b),
     unsubscribePush: (endpoint) => empty('DELETE', '/push/subscription', { endpoint }),
     exportCsv: async () => (await send('GET', '/export.csv')).blob(),
+    wipeAllData: () => empty('DELETE', '/data'),
   }
 }
