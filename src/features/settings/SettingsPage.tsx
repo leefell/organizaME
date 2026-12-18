@@ -1,5 +1,5 @@
 import { CategoriesSection, MethodsSection, RecurrencesSection } from './CatalogSections.tsx'
-import { DataSection, DefaultsSection, ReminderSection, SecuritySection, TokensSection } from './PreferenceSections.tsx'
+import { DataSection, DefaultsSection, ReminderSection, SecuritySection, TokensSection, WipeSection } from './PreferenceSections.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 
 /** Ajustes (spec 5.5): uma página só, seções sem caixa. No desktop, duas colunas. */
@@ -22,6 +22,7 @@ export function SettingsPage() {
           <SecuritySection />
           <TokensSection />
           <DataSection />
+          <WipeSection />
         </div>
       </div>
     </section>

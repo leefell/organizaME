@@ -19,6 +19,7 @@ import type { AssistantBody, Category, MonthKey, MonthView, ParsedEntry, ParserC
 import { useToday } from '@/lib/clock.ts'
 import { useApi } from './api-context.ts'
 import { isApiError } from './client.ts'
+import { clearQueue } from './offline-queue.ts'
 import type { InstallmentCreate, InstallmentUpdate } from './installments-types.ts'
 import type { SavingsBalanceBody, SavingsBoxCreate, SavingsBoxUpdate, SavingsOverview } from './savings-types.ts'
 
@@ -510,4 +511,18 @@ export function useDeleteSession() {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({ mutationFn: (id: string) => api.deleteSession(id), onSettled: () => qc.invalidateQueries({ queryKey: qk.sessions }) })
+}
+
+/** Apagar tudo: limpa os dados no servidor e a fila offline; refaz tudo menos sessão e login. */
+const LOGIN_KEYS: readonly string[] = [qk.me[0], qk.setupStatus[0], qk.tokens[0], qk.passkeys[0], qk.sessions[0]]
+export function useWipeAllData() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.wipeAllData(),
+    onSuccess: () => {
+      clearQueue()
+      return qc.resetQueries({ predicate: (q) => !LOGIN_KEYS.includes(String(q.queryKey[0])) })
+    },
+  })
 }

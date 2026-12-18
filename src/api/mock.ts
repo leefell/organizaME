@@ -800,6 +800,16 @@ export function createMockApi(seed: MockSeed = createSeed(), opts: MockOptions =
         }
         return lines.join('\n')
       }).then((text) => new Blob([text], { type: 'text/csv;charset=utf-8' })),
+    wipeAllData: () =>
+      run(() => {
+        for (const list of [db.transactions, db.installmentPlans, db.recurrences, db.paymentMethods, db.categories, db.skippedOccurrences, db.seenStoryKeys]) list.length = 0
+        db.memory = {}
+        db.settings.defaultPaymentMethodId = null
+        db.settings.defaultCreditCardId = null
+        payments.clear()
+        entryResults.clear()
+        savings.clear()
+      }),
   }
 
   // Valida os corpos com os mesmos schemas do servidor: 400 { error: 'invalid_body', details }.

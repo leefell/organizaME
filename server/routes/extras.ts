@@ -8,6 +8,7 @@ import { categories, paymentMethods, pushSubscriptions, reminderLog, storyViews,
 import { fail, validate, type HonoEnv } from '../http.ts'
 import { getSettingsRow } from '../services/mappers.ts'
 import { getStories } from '../services/stories.ts'
+import { wipeAllData } from '../services/wipe.ts'
 
 export const storyRoutes = new Hono<HonoEnv>()
   .use(requireSession)
@@ -111,4 +112,10 @@ export const exportRoutes = new Hono<HonoEnv>().use(requireSession).get('/', asy
     'content-type': 'text/csv; charset=utf-8',
     'content-disposition': 'attachment; filename="organizame.csv"',
   })
+})
+
+/** Apagar tudo (Ajustes): some com todos os dados, menos o login. */
+export const dataRoutes = new Hono<HonoEnv>().use(requireSession).delete('/', async (c) => {
+  await wipeAllData(c.get('deps').db)
+  return c.body(null, 204)
 })
